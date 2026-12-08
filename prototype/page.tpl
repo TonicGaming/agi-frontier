@@ -41,8 +41,10 @@
   <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="12" cy="12" r="1.2"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 10.5V5.5a1.5 1.5 0 0 1 3 0V13M17 11a1.5 1.5 0 0 1 3 0v3c0 4-3 7-7 7-3 0-4.5-1.5-6-4l-2.5-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></symbol>
 </svg>
+<canvas id="bg" aria-hidden="true"></canvas>
 <header id="band"></header>
 <main id="stage"></main>
+<div id="ov" hidden></div>
 <dialog id="dlg"></dialog>
 <script>/*ENGINE*/</script>
 <script>/*UI*/</script>
