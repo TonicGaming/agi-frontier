@@ -1158,6 +1158,8 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
   body:has(#dock:empty) .scene{padding-bottom:calc(var(--msh,0px) + 90px)}
   #dock:not(:empty){padding-bottom:calc(var(--msh,0px) + 90px)}
 }
+/* 矮的竖屏手机（≤700 高）：顶栏也随页面滚走 */
+@media (max-width:700px) and (max-height:700px){#band{position:relative}}
 </style>
 </head>
 <body>
