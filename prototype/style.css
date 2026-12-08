@@ -1154,3 +1154,5 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
 }
 /* 矮的竖屏手机（≤700 高）：顶栏也随页面滚走 */
 @media (max-width:700px) and (max-height:700px){#band{position:relative}}
+/* 矮屏桌面：底栏再收一点，把高度让给舞台 */
+@media (min-width:901px) and (max-height:820px) and (min-height:521px){#dock{max-height:clamp(120px,28vh,240px)}}
