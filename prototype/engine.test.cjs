@@ -490,3 +490,14 @@ test('D20：前沿模型的公司来掷；人类不点「掷骰」结算不会�
   R.apply(u,{t:'deploy',pick:null});
   if(u.phase==='settle')assert.equal(u.report.roller,u.order[0]);
 });
+
+test('千鸭服务市占换 AGI ×1.5：同样服务市占下按 ×1.5 计分', ()=>{
+  const qy=R.FIRMS.findIndex(f=>f.id==='qianya'),cl=R.FIRMS.findIndex(f=>f.id==='closeai');
+  const s=lastDeploy(R.create([qy,cl],5,{humans:[0,1]}),0);
+  s.ps.forEach((p,i)=>{p.model={id:10+i,name:'m',cap:3,safe:3};p.share=13;p.compute=[card(80+i,6)]});
+  R.apply(s,{t:'deploy',pick:null});
+  const qr=s.report.rows[0],cr=s.report.rows[1];
+  assert.equal(qr.served,21);assert.equal(cr.served,21);
+  assert.equal(cr.items.find(x=>x.src==='serve').n,Math.floor(21/R.C.serveAgi));
+  assert.equal(qr.items.find(x=>x.src==='serve').n,Math.floor(21*3/(R.C.serveAgi*2)));
+});

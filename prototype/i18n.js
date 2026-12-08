@@ -13,7 +13,7 @@ const T={
   'firm.mistrial.name':['Mistrial','Mistrial'],'firm.mistrial.en':['Mistrial','Mistrial'],'firm.mistrial.cn':['风审所','风审所'],'firm.mistrial.pre':['Mistrial','Mistrial'],'firm.mistrial.perk':['能力−对齐 ≤2 时每轮 AGI +2','AGI +2 a round while cap−align ≤2'],
   'firm.perplexed.name':['PerpleXed','PerpleXed'],'firm.perplexed.en':['PerpleXed','PerpleXed'],'firm.perplexed.cn':['困惑搜索','困惑搜索'],'firm.perplexed.pre':['Perp','Perp'],'firm.perplexed.perk':['训练能力 +1','Training capability +1'],
   'firm.hugging.name':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.en':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.cn':['抱抱翻车社','抱抱翻车社'],'firm.hugging.pre':['Hug','Hug'],'firm.hugging.perk':['每轮多 1 次行动','+1 action a round'],
-  'firm.qianya.name':['千鸭','Qwack'],'firm.qianya.en':['Qwack','Qwack'],'firm.qianya.cn':['千鸭','千鸭'],'firm.qianya.pre':['千鸭','Qwack'],'firm.qianya.perk':['服务市占换 AGI 翻倍','Double AGI from served share'],
+  'firm.qianya.name':['千鸭','Qwack'],'firm.qianya.en':['Qwack','Qwack'],'firm.qianya.cn':['千鸭','千鸭'],'firm.qianya.pre':['千鸭','Qwack'],'firm.qianya.perk':['服务市占换 AGI ×1.5','1.5× AGI from served share'],
   'firm.moonshort.name':['Moonshort','Moonshort'],'firm.moonshort.en':['Moonshort','Moonshort'],'firm.moonshort.cn':['月之近面','月之近面'],'firm.moonshort.pre':['Kimmy','Kimmy'],'firm.moonshort.perk':['训练工程 +1','Training engineering +1'],
   'firm.nvidea.name':['NVIDEA','NVIDEA'],'firm.nvidea.en':['NVIDEA','NVIDEA'],'firm.nvidea.cn':['英伟点子','英伟点子'],'firm.nvidea.pre':['Nemo','Nemo'],'firm.nvidea.perk':['多一张 2 点算力，推理 +1','Extra 2-point compute, inference +1'],
   'firm.minimess.name':['MiniMess','MiniMess'],'firm.minimess.en':['MiniMess','MiniMess'],'firm.minimess.cn':['稀碎科技','稀碎科技'],'firm.minimess.pre':['Mess','Mess'],'firm.minimess.perk':['每轮多抽 1 张牌、资金 +1','+1 card and +1 cash a round'],
@@ -142,7 +142,7 @@ const T={
   'why.nego':['谈判进行中','Negotiation in progress'],'why.noTeam':['缺人才','Need talent'],'why.teamMax':['团队最多 4 人','Team max 4'],'why.noData':['缺数据','Need data'],
   'why.dataMax':['数据最多 {n} 份','Data max {n}'],'why.computeMax':['算力最多 {n} 张','Compute max {n}'],'why.taken':['已被攻克','Already solved'],'why.modelCap':['需部署能力 ≥{n}','Need deployed capability ≥{n}'],
   'why.probBusy':['已有攻关项目，只能放弃','Already on a problem; abandon it first'],'why.noProb':['没有攻关项目','No problem in progress'],'why.gone':['已被签走','Already taken'],'why.holdMax':['最多持有 {n} 份','Hold max {n}'],'why.excl':['独家合同冲突','Exclusivity conflict'],
-  'why.pickProb':['先选难题','Pick a problem'],'why.offers':['报价次数已用完','No offers left'],'why.pick':['先选目标','Pick a target'],
+  'why.pickProb':['先选难题','Pick a problem'],'why.offers':['报价次数已用完','No offers left'],'why.pick':['先选目标','Pick a target'],'why.probNoData':['攻关不用数据','Problems don’t use data'],'why.emptyBench':['训练台为空','Workbench is empty'],
   // ---------- 出牌记录 ----------
   'act.train':['开训','Train'],'act.attack':['攻关','Attack'],'act.abandon':['放弃攻关','Abandon'],'act.sell':['变卖','Sell'],'act.contract':['签约','Sign'],'act.end':['收手','Pass'],
   'play.train':['{n} 人 · 算力 {c} · {q}★ · {r} 轮','{n} staff · compute {c} · {q}★ · {r} rds'],'play.attack':['{prob} · 每轮 {rate}/{work}','{prob} · {rate}/{work} a round'],'play.abandon':['{prob} · 进度 {n}/{work} 清零','{prob} · {n}/{work} progress lost'],

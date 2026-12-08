@@ -516,7 +516,7 @@ function settle(s){
     let income=Math.max(0,C.income+Math.floor(served/5)-(ev(s,'winter')?2:0)+(nat(p,'us')?1:0));
     for(const a of p.annuity){income+=a.n;a.left--}p.annuity=p.annuity.filter(a=>a.left>0);
     money(p,income,'income');
-    addAgi(s,p,'serve',Math.floor(served*(perk(p,'users')?2:1)/C.serveAgi),served);
+    addAgi(s,p,'serve',Math.floor(served*(perk(p,'users')?3:2)/(C.serveAgi*2)),served);
     if(perk(p,'safe')&&p.model&&p.model.cap-p.model.safe<=2)addAgi(s,p,'perk',2);
     const contracts=settleContracts(s,p,i);
     const raw=s.shareRaw[i];
