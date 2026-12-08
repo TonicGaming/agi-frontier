@@ -931,3 +931,56 @@ dialog .jobs{margin-top:4px}
 /* 底部资源库按内容收窄：每块只占它的牌需要的宽度 */
 .lib,.lib[data-lib=talent],.lib[data-lib=compute],.lib[data-lib=data]{flex:0 1 auto;min-width:150px}
 .lib.m{flex:0 1 240px}
+
+/* ======================= 第五轮：找回第三轮的信息 ======================= */
+/* 各家小条（竞速轨下方）：行动顺序徽章 + 资金 / 市占 / 能力 / 对齐 / 在训 */
+.opps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:-6px}
+.oc{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1.5px var(--c),var(--sh1);font:600 var(--t-1)/1 var(--body);cursor:pointer;transition:box-shadow var(--d1) var(--ease)}
+.oc:hover{box-shadow:0 0 0 2px var(--c),var(--sh2)}
+.oc.turn{background:var(--turn-soft)}
+.oc.me{box-shadow:0 0 0 2px var(--c),0 0 0 4px var(--ink)}
+.oc .ord{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--card);font:800 11px/1 var(--display)}
+.oc .logo{font-size:16px}
+.oc .kv{font-size:var(--t-1)}
+.oc .kv.bad,.oc .kv.bad b{color:var(--doom)}
+.oc .pb{color:var(--turn);display:inline-flex}
+.pips{display:inline-flex;gap:2px;align-items:center}
+.pips i{display:block;width:8px;height:8px;border-radius:2px;background:var(--bg2);box-shadow:var(--in)}
+.pips i.on{background:var(--cap);box-shadow:none}
+.turnbox .pips{gap:4px}
+.turnbox .pips i{display:block;width:14px;height:14px;border-radius:4px}
+.turnbox .pips i.on{background:var(--turn)}
+.turnbox .kv{display:flex;align-items:center;gap:6px}
+/* 算力库：闲置 = 推理，带容量条与预览 */
+.lib .infer{display:grid;gap:4px;margin-top:2px}
+.lib .infer .lbl{display:flex;align-items:center;gap:4px;font:600 var(--t-1)/1.2 var(--body);color:var(--cap)}
+.tok .badge.tr.st-serve{background:var(--cap)}
+.tok .badge.tr.st-train{background:var(--ink)}
+.tok .badge.tr.st-prob{background:var(--turn)}
+.tok .badge.tr.st-spent{background:var(--faint)}
+.tok .badge.tr.st-pick{background:var(--mute)}
+/* 开训后推理：完整标签 */
+.infwarn .note{color:var(--mute);font-size:var(--t-2)}
+.infwarn.bad .note{color:var(--doom)}
+.metric.fee small{display:block}
+/* 拍品队列：标题与每件的状态字 */
+.qtitle{display:flex;align-items:center;gap:4px;font:600 var(--t-1)/1 var(--body);color:var(--mute)}
+.q .res small{display:inline-flex;align-items:center;gap:2px;font:600 var(--t-2)/1 var(--body);color:var(--mute);white-space:nowrap}
+.q .res{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.evchip em{font-style:normal;font-weight:600;opacity:.8;margin-right:4px}
+@media (max-width:700px),(max-height:520px){
+  .opps{gap:4px;margin-top:0}
+  .oc{padding:2px 6px 2px 3px;gap:4px}
+  .oc .kv em{display:none}
+  .infwarn .note{display:none}
+}
+/* 在做的项目：桌面在底部右栏顶上一条，竖屏在固定底栏里 */
+.mystat .jobs{display:none}
+.dockr{gap:6px}
+.dockr>.jobs{display:flex;flex-wrap:wrap;gap:6px}
+.dockr>.jobs .job{flex:0 1 auto;flex-wrap:nowrap;box-shadow:var(--sh1);background:var(--card)}
+.dockr>.jobs .jbar{width:70px;flex:none}
+@media (max-width:700px),(max-height:520px){
+  .mystat .jobs{display:grid}
+  .dockr>.jobs{display:none}
+}
