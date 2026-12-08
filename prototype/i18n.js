@@ -23,6 +23,18 @@ const T={
   'nat.us.name':['星条估值合众国','United States of Valuation'],'nat.us.perk':['每轮收入 +1','Income +1 a round'],
   'nat.cn.name':['东方算力共和国','People’s Republic of Compute'],'nat.cn.perk':['每轮再多一份免费 1★','One more free 1★ a round'],
   'nat.eu.name':['布鲁塞尔合规联盟','Brussels Compliance Union'],'nat.eu.perk':['训练对齐 +1','Training alignment +1'],
+  // ---------- 算力 / 数据牌插图的牌名与引言（按点数 / 星级） ----------
+  'art.compute.1.name':["祖传显卡","Hand-Me-Down GPU"],'art.compute.1.text':["卖家说积灰有助于散热。","The seller says the dust helps with cooling."],
+  'art.compute.2.name':["电竞转产","Gaming Rig Pivot"],'art.compute.2.text':["关掉灯效就能把省下的电全拿去训练。","Turning off the lighting frees up power for training."],
+  'art.compute.3.name':["机架编制","Rack and File"],'art.compute.3.text':["这次扩编只需要再批几个插座。","This round of hiring only needs a few more outlets."],
+  'art.compute.4.name':["融资冷却液","Venture Coolant"],'art.compute.4.text':["融资到账后，第一笔支出是防止上一笔支出过热。","The first expense of the new round keeps the last round from overheating."],
+  'art.compute.5.name':["仓储式智能","Warehouse Intelligence"],'art.compute.5.text':["厂房交付后，电网才收到会议邀请。","The grid got its meeting invite after the hall was delivered."],
+  'art.compute.6.name':["算力出圈","Orbital Overhead"],'art.compute.6.text':["运营成本仍在地面结算。","Operating costs are still settled on Earth."],
+  'art.data.1.name':["免费泔水","Complimentary Scraps"],'art.data.1.text':["每家公司每轮免费领一份，清洗费用自理。","Every company gets one free serving per round and pays for its own cleanup."],
+  'art.data.2.name':["网页拼盘","Scrape Platter"],'art.data.2.text':["镜像站被计入语料多样性。","Mirror sites count toward corpus diversity."],
+  'art.data.3.name':["版权上架","Licensed to Shelve"],'art.data.3.text':["法务看过合同，模型还没看书。","Legal has read the contract and the model has yet to open a book."],
+  'art.data.4.name':["标注有据","Label of Evidence"],'art.data.4.text':["每条记录都由专家复核，等待期间照常计费。","Experts review every record and bill for the wait."],
+  'art.data.5.name':["语料金库","Corpus Reserve"],'art.data.5.text':["为了保护评测集，连训练团队都没有钥匙。","To protect the benchmark, even the training team has no key."],
   // ---------- 人才 ----------
   'talent.0.name':['黄任算','Jensum Wattage'],'talent.0.role':['首席工程师','Chief Engineer'],
   'talent.1.name':['杰弗里·辛算','Geoffrey Hintern'],'talent.1.role':['首席研究员','Chief Researcher'],
@@ -184,9 +196,12 @@ const T={
   'ui.publish':['发布','Publish'],'ui.shelve':['雪藏','Shelve'],'ui.live':['在线','Live'],'ui.modelName':['模型名称','Model name'],'ui.reshare':['市占重分配','Share update'],'ui.launch':['发布会','Launch'],'ui.toSettle':['结算','Settle'],
   'ui.met':['达标','Met'],'ui.served':['服务','Served'],'ui.agiItems':['AGI 明细','AGI breakdown'],'ui.settle':['第 {n} 轮结算','Round {n} settlement'],'ui.final':['终局','Final'],'ui.next':['下一轮','Next round'],
   'ui.winGoal':['率先达到 AGI {n}','First to AGI {n}'],'ui.winTime':['第 {n} 轮时 AGI 最高','Top AGI at round {n}'],'ui.replay':['回看','Replay'],'ui.again':['再来一局','Play again'],
+  'rm.compute':['算力','Compute'],'rm.stars':['数据★','Data ★'],'rm.spend':['支出','Spending'],'rm.doom':['末日','Doom'],
+  'rs.total':['合计','Total'],'rs.all':['全部','All'],'rs.auction':['拍卖','Auction'],'rs.fees':['费用/租金','Fees & rent'],'rs.cards':['卡牌','Cards'],'rs.pen':['罚款','Penalties'],
+  'rp.prev':['上一轮','Prev'],'rp.next':['下一轮','Next'],'rp.play':['播放','Play'],'rp.pause':['暂停','Pause'],'rp.round':['回合','Round'],
   'ui.moments':['关键时刻','Key moments'],'ui.skip':['跳过','Skip'],'ui.rewatch':['重播','Rewatch'],'ui.back':['返回','Back'],
   'ui.close':['关闭','Close'],'ui.remove':['移出','Remove'],'ui.add':['放入','Add'],'ui.req':['要求','Requires'],'ui.rew':['奖励','Reward'],'ui.due':['截止','Due'],'ui.term':['期限','Term'],
-  'ui.nRounds':['{n} 轮','{n} rounds'],'ui.pen':['罚则','Penalty'],'ui.work':['工作量','Work'],'ui.target':['攻关这题','Target this'],'ui.abandon':['放弃','Abandon'],'ui.inTrain':['训练中','Training'],'ui.disc':['折扣','Discount'],'ui.inProb':['攻关中','On problem'],'ui.serving':['推理','Serving'],'ui.idleHint':['闲置 = 推理 → 可服务 {n}%','Idle = inference → serves {n}%'],'ui.lose':['流失 {n}%','Lose {n}%'],'ui.event':['事件','Event'],'ui.onBlock':['竞拍中','On block'],'ui.unsold':['流拍','Unsold'],'ui.order':['行动顺序','Turn order'],'ui.inferLine':['开训后推理','Inference after'],'ui.serveAfter':['可服务','Serves'],'ui.shareNow':['当前市占','Share now'],'ui.noServe':['投入的算力本轮不做推理','Committed compute does not serve this round'],'ui.jobs':['在做','In progress'],'ui.left':['剩余','Left'],'ui.progress':['进度','Progress'],'ui.lost':['进度清零，费用不退','Progress lost, fee kept'],
+  'ui.nRounds':['{n} 轮','{n} rounds'],'ui.pen':['罚则','Penalty'],'ui.work':['工作量','Work'],'ui.target':['攻关这题','Target this'],'ui.abandon':['放弃','Abandon'],'ui.inTrain':['训练中','Training'],'ui.gainCap':['能力上限 = 数据 {q}★ × 2 = {n}','Gain cap = data {q}★ × 2 = {n}'],'ui.bottleneck':['瓶颈','Bottleneck'],'lim.data':['数据','Data'],'lim.res':['研究','Research'],'lim.compute':['算力','Compute'],'ui.noDataGain':['没有数据练不出能力','No data, no gain'],'tip.gainRule':['能力增幅 = min（数据有效星级 × 2，⌊(D6 + 研究 + ⌊算力 ÷ 2⌋) ÷ 2⌋），至少 1，再加组合与特长','Gain = min(effective data stars × 2, ⌊(D6 + research + ⌊compute ÷ 2⌋) ÷ 2⌋), at least 1, plus combos and perks'],'ui.disc':['折扣','Discount'],'ui.inProb':['攻关中','On problem'],'ui.serving':['推理','Serving'],'ui.idleHint':['闲置 = 推理 → 可服务 {n}%','Idle = inference → serves {n}%'],'ui.lose':['流失 {n}%','Lose {n}%'],'ui.event':['事件','Event'],'ui.onBlock':['竞拍中','On block'],'ui.unsold':['流拍','Unsold'],'ui.order':['行动顺序','Turn order'],'ui.inferLine':['开训后推理','Inference after'],'ui.serveAfter':['可服务','Serves'],'ui.shareNow':['当前市占','Share now'],'ui.noServe':['投入的算力本轮不做推理','Committed compute does not serve this round'],'ui.jobs':['在做','In progress'],'ui.left':['剩余','Left'],'ui.progress':['进度','Progress'],'ui.lost':['进度清零，费用不退','Progress lost, fee kept'],
   'ui.noChange':['没有数值变化','No changes'],'ui.auctionGo':['开拍','Auction'],'ui.trainAnyway':['仍然开训','Train anyway'],'ui.ok':['知道了','Got it'],
   'ui.nearWin':['逼近 AGI {n}：拦住它，或者抢在它前面。','Closing in on AGI {n}: stop it, or get there first.']
 };

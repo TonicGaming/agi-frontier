@@ -29,7 +29,9 @@
   --body:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
   --t-2:11.1px;--t-1:12.4px;--t0:14px;--t1:15.75px;--t2:17.7px;--t3:19.9px;--t4:22.4px;--t5:25.2px;--t6:28.4px;--t7:31.9px;--t8:35.9px;--t9:40.4px;
   --slow:.6s cubic-bezier(.3,.1,.2,1);
-  --p1:url('@portraits@');--p2:url('@portraits2@');--p3:url('@portraits3@');--p4:url('@portraits4@');
+  --p1:url('@portraits@');--p2:url('@portraits2@');--p3:url('@portraits3@');--p4:url('@portraits4@');--cart:url('@cardsC@');--dart:url('@cardsD@');
+  /* 算力 / 数据的类别色取自插图底色：算力紫红 #90576B（斜带珊瑚 #E6785A），数据蜜赭 #C79A5A（斜带橙 #DF7819） */
+  --compute:#90576b;--compute-hi:#e6785a;--data:#c79a5a;--data-hi:#df7819;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -424,19 +426,13 @@ body.gl #stage{background:repeating-conic-gradient(from 45deg at 50% 50%,hsl(var
 .flying>*{width:100%}
 .flying>b{width:auto;padding:2px 10px;border-radius:999px;background:var(--turn);font:800 var(--t5)/1.1 var(--display);box-shadow:var(--sh2)}
 .flying .poker{font-size:64px}.flying .datac{font-size:32px}
-.replay{grid-template-columns:minmax(0,1fr) minmax(220px,320px);grid-template-rows:auto minmax(0,1fr) auto;max-width:1280px;width:100%;margin:0 auto}
-.replay .title,.replay>.row{grid-column:1/-1}
-.replay>.row{display:flex;gap:10px;justify-content:center}
 .chart{padding:10px;display:grid;min-height:0}
-.chart svg{width:100%;height:100%;min-height:0;overflow:visible}
+.chart>svg{width:100%;height:100%;min-height:0;overflow:visible}
 .chart text{font:700 12px var(--body)}
 .chart .ax{fill:var(--mute);font-weight:500}
 .chart .goal{stroke:var(--turn);stroke-dasharray:6 4;stroke-width:2}
 .chart .base{stroke:var(--faint)}
 .chart polyline{transition:all .6s}
-.moments{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
-.mcard{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:var(--card);box-shadow:var(--sh1);border-left:4px solid var(--c);font-size:var(--t-1);animation:sceneIn .5s both}
-.mcard.now{box-shadow:0 0 0 2px var(--turn),var(--sh2)}
 .end .row{display:flex;gap:10px}
 /* 手牌：效果最多 3 行（完整文字在点开的详情里），按钮贴底，长牌不撑高整行 */
 .card .eff{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -699,9 +695,6 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 .ach.neg b{color:var(--doom)}
 .ctag.up{background:hsl(150 45% 90%);color:var(--spill)}
 .ctag.bad{background:hsl(356 80% 94%);color:var(--doom)}
-.ledger{display:grid;gap:4px}
-.lrow{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
-.lrow .logo{font-size:14px}
 /* 设置 */
 .set{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center}
 .seg{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--bg2)}
@@ -803,7 +796,6 @@ dialog .flavor{font-style:italic}
   .brow>.cell:nth-of-type(4){display:none}
   .end .hero{padding:16px 20px}
   .end .hero .big{font-size:40px}
-  .replay .chart{min-height:220px}
   dialog{z-index:30;inset:8px 8px auto;margin:8px auto;max-height:calc(100dvh - 140px);overflow:auto}
   #ov{z-index:20;align-items:start;padding-top:80px}
   .nego{position:fixed;top:auto;bottom:120px;left:8px;right:8px;width:auto;transform:none}
@@ -844,7 +836,7 @@ h1,h2,h3,.title{text-wrap:balance}
 .seat.me.turn .ring:before{animation:none;opacity:1}
 dialog .flavor{font-style:normal;color:var(--mute)}
 .scene{animation:sceneIn var(--d3) var(--ease) both}
-.stamp,.mcard{animation-duration:var(--d3);animation-timing-function:var(--ease)}
+.stamp{animation-duration:var(--d3);animation-timing-function:var(--ease)}
 
 /* 拖放：拿起变浅，目标区高亮，放下的牌落位（.landed） */
 .tok.dragging{opacity:.35;transform:scale(.96)}
@@ -998,3 +990,104 @@ dialog .jobs{margin-top:4px}
 .oc .ocn{font:800 var(--t0)/1 var(--display);font-stretch:condensed;max-width:9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px),(max-height:520px){.oc .ocn{display:none}}
 .qh{flex:none}
+
+/* ======================= 第七轮：算力 / 数据牌插图 ======================= */
+.poker.art,.datac.art{display:flex;flex-direction:column;justify-content:flex-start;place-items:stretch;overflow:hidden;padding:0;letter-spacing:0;color:var(--ink);box-shadow:var(--sh1)}
+.poker.art{background:var(--compute)}.datac.art{background:var(--data)}
+.art .ca{display:block;width:100%;aspect-ratio:1;background-size:300% 200%;flex:none}
+.poker.art .ca{background-image:var(--cart)}.datac.art .ca{background-image:var(--dart)}
+.art .vc{flex:1;display:flex;align-items:center;justify-content:center;gap:.06em;margin:.12em .14em .14em;border-radius:.22em;background:var(--card);font:800 .5em/1 var(--display);min-height:0}
+.poker.art .vc{color:var(--compute)}.poker.art.red .vc small{color:var(--doom)}
+.poker.art .vc small{font-size:.6em;font-weight:700}
+.datac.art .vc{color:var(--data-hi)}
+.datac.art .vc small{font-size:.8em}
+.datac.art.q4 .vc,.datac.art.q5 .vc{background:var(--data-hi);color:#fff}
+.poker.art em{display:none}
+.bigstars{display:flex;gap:2px;font-size:var(--t5);color:var(--data-hi);line-height:1}
+.bigstars i{font-style:normal}.bigstars i.off{color:var(--bg2)}
+.lotcard .flavor,.tokinfo+p+.flavor{color:var(--mute);font-size:var(--t-1)}
+.tokinfo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tokinfo .role{font-weight:700}
+/* 训练台：能力上限一行 + 瓶颈 */
+.gainrule{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;border-radius:10px;background:hsl(36 60% 94%);border-left:4px solid var(--data);font:600 var(--t-1)/1.3 var(--body);color:var(--ink)}
+.gainrule>.i{color:var(--data-hi)}
+.gainrule .bn{display:inline-flex;align-items:center;gap:3px;margin-left:auto;padding:2px 8px;border-radius:999px;background:var(--ink);color:var(--card)}
+.gainrule.lim-data .bn{background:var(--data-hi)}
+.gainrule.lim-compute .bn{background:var(--compute)}
+.gainrule.lim-res .bn{background:var(--cap)}
+/* 数据库与拍品：星级最醒目 */
+.lib[data-lib=data] h3 small{font:800 var(--t2)/1 var(--display);color:var(--data-hi)}
+.lib[data-lib=data] h3 .i,.lib[data-lib=compute] h3 .i{color:inherit}
+.lib[data-lib=data]{border-top:3px solid var(--data)}
+.lib[data-lib=compute]{border-top:3px solid var(--compute)}
+.q .star{color:var(--data-hi);font-size:var(--t1)}
+/* 每轮免费 1★ 落进数据库 */
+.arrive{position:absolute;right:10px;top:-6px;display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:999px;background:var(--data-hi);color:#fff;font:800 var(--t0)/1.2 var(--display);pointer-events:none;animation:arrive 1.2s var(--ease) both;z-index:3}
+@keyframes arrive{0%{opacity:0;transform:translateY(-36px) scale(1.2)}25%{opacity:1}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(6px)}}
+.lib{position:relative}
+
+/* ======================= 第七轮：手牌组件 ======================= */
+/* 一行排开、固定宽度，放不下时整行横向滚动（右侧渐隐提示）；任何宽度下都一样。牌不重叠，内容不出框。 */
+.hand{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:6px 28px 6px 2px;align-items:stretch;scroll-snap-type:x proximity}
+.hand .hcard{flex:0 0 188px;width:188px;min-width:0;display:grid;grid-template-rows:auto calc(3 * 1.35em) auto 18px 40px;gap:6px;padding:10px 10px 10px;border-radius:14px;box-sizing:border-box;scroll-snap-align:start;font-size:13px;overflow:visible;height:auto}
+.hand .hcard:hover,.hand .hcard:focus-visible{transform:translateY(-2px);z-index:2}
+.hcard .hd{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.hcard .nm{font:700 15px/1.15 var(--body);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard .cost{flex:none;display:inline-flex;align-items:center;gap:2px;padding:2px 6px;border-radius:7px;background:var(--bg2);font:800 14px/1 var(--display)}
+.hcard .eff{margin:0;font:500 13px/1.35 var(--body);color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
+.hcard .meta{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.hcard .meta .mchip{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%;padding:2px 6px;border-radius:6px;background:var(--bg2);font:600 11px/1.3 var(--body);color:var(--mute)}
+.hcard .meta .mchip span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard .meta .mchip .i{flex:none;font-size:11px}
+.hcard .whyline{min-height:18px;overflow:hidden}
+.hcard .whyline .why{display:flex;gap:3px;flex-wrap:nowrap}
+.hcard .whyline .why em{font-size:10.5px;white-space:nowrap}
+.hcard .acts{display:flex;gap:6px;align-items:stretch;margin:0;min-width:0}
+.hcard .acts .ib{height:40px;min-height:40px;min-width:0;padding:0 8px;gap:4px;font-size:13px;border-radius:10px;flex:none}
+.hcard .acts .ib.go{flex:1 1 auto}
+.hcard .acts .ib .i{font-size:14px}
+.hcard .acts .ib b{font:800 14px/1 var(--display)}
+@media (max-width:700px){.hand{padding-right:24px}.hand .hcard{flex-basis:176px;width:176px}}
+.hcard .whyline .why em{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- 回看查看器 ---------- */
+.replay{grid-template-columns:minmax(0,1fr) minmax(240px,320px);grid-template-rows:auto minmax(0,1fr) auto;max-width:1280px;width:100%;margin:0 auto}
+.replay .title,.replay .transport{grid-column:1/-1}
+.rmain{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.rtabs,.rsub{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:none}
+.rtabs .ib,.rsub .ib{flex:none}
+.rsub .ib{font-size:var(--t-1)}
+.replay .chart{flex:1;display:flex;flex-direction:column;gap:6px;min-height:240px}
+.replay .chart>svg{flex:1;min-height:180px}
+.chart .cur{stroke:var(--ink);stroke-opacity:.35;stroke-width:1.5}
+.chart .roll{fill:var(--card);stroke:var(--doom);stroke-width:2}
+.chart .roll.hit{fill:var(--doom)}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:600 var(--t0)/1.2 var(--body)}
+.lgd .lg{display:inline-flex;align-items:center;gap:3px;padding-left:6px;border-left:3px solid var(--c)}
+.lgd .lg em{font-style:normal;color:var(--mute);max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgd .lg b{font:800 var(--t1)/1 var(--display);color:var(--c)}
+.lgd .lg.me{background:var(--bg2);border-radius:0 6px 6px 0;padding:2px 6px}
+.lgd .lg.me em{color:var(--ink);font-weight:800}
+.rpanel{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.rd20{display:flex;align-items:center;gap:6px;font:600 var(--t0)/1 var(--body)}
+.rd20 b{font:800 var(--t2)/1 var(--display)}
+.rd20 em{font-style:normal;margin-left:auto;padding:2px 8px;border-radius:6px;background:var(--bg2)}
+.rd20.doom em,.rd20.crisis em{background:var(--doom);color:#fff}
+.rsec h3{font-size:var(--t0);margin:0 0 4px}
+.rlist{display:flex;flex-direction:column;gap:3px}
+.rlist .ri{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:500 var(--t0)/1.3 var(--body);min-width:0}
+.rlist .ri em{font-style:normal;min-width:0;overflow-wrap:anywhere}
+.rlist .ri .logo,.lgd .logo{font-size:14px;flex:none}
+.transport{display:flex;flex-direction:column;gap:8px}
+.transport .scrub{width:100%;accent-color:var(--turn)}
+.transport .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+@media (max-width:700px),(max-height:520px){
+  .replay{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .replay .chart{min-height:220px}
+  .rpanel{overflow:visible}
+  .transport{position:sticky;bottom:0;z-index:2;padding:8px;border-radius:14px;background:var(--panel,var(--card));box-shadow:var(--sh2)}
+}
+/* 小牌（资源库、训练台）上星级 / 点数角标也要一眼可读 */
+.tok .art .vc,.slot .art .vc{flex:none;font-size:13px;padding:2px 0}
+/* 算力牌状态签放在插画顶部，不盖住点数角标 */
+.tok .badge.tr{top:3px;bottom:auto}
