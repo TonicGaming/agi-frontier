@@ -784,51 +784,9 @@ document.addEventListener('dragleave',e=>{const z=dropZone(e.target);if(z&&!z.co
 document.addEventListener('drop',e=>{const z=dropZone(e.target);if(!z)return;e.preventDefault();const [k,id]=e.dataTransfer.getData('text/plain').split(':');
   if(k&&!inLine(k,+id))toggle(k,+id);else render()});
 
-// ---------- 背景：双色烟雾着色器（domain-warped fbm），指针推开烟雾并留下短暂拖尾 ----------
-function smoke(){
-  const cv=$('#bg');if(still||!cv)return;
-  const gl=cv.getContext('webgl',{antialias:false,depth:false});if(!gl)return;
-  const fs='precision mediump float;uniform vec2 r;uniform float t,k;uniform vec3 P[8];'+
-    'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
-    'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}'+
-    'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}'+
-    'void main(){vec2 uv=gl_FragCoord.xy/r.y,d=vec2(0.);'+
-    'for(int i=0;i<8;i++){vec2 q=uv-P[i].xy;float l=length(q);d+=P[i].z*(q/(l+.03)+vec2(-q.y,q.x)*2.)*exp(-l*l*30.)*.16;}'+
-    'vec2 p=uv*2.4-d*2.5;float T=t*.04;'+
-    'vec2 q=vec2(fbm(p+T),fbm(p+vec2(5.2,1.3)-T));'+
-    'vec2 w=vec2(fbm(p+3.*q+vec2(1.7,9.2)+T*1.6),fbm(p+3.*q+vec2(8.3,2.8)-T));'+
-    'float f=fbm(p+3.*w);'+
-    'vec3 a=vec3(.918,.894,.886),b=vec3(.90,.47,.33);'+
-    'vec3 c=mix(a,b,smoothstep(.38,.9,f)*.8+length(d)*.25);'+
-    'gl_FragColor=vec4(mix(a,c,k),1.);}';
-  const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);return o};
-  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;
-  gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-  const U=n=>gl.getUniformLocation(pr,n),uP=U('P'),uR=U('r'),uT=U('t'),uK=U('k');
-  const trail=[];let lastAt=0;
-  addEventListener('pointermove',e=>{const now=performance.now();if(now-lastAt<35)return;lastAt=now;trail.push({x:e.clientX,y:e.clientY,at:now});if(trail.length>8)trail.shift()},{passive:true});
-  document.body.classList.add('gl');
-  const scale=touch?.3:.5;let k=1,raf=0;
-  function frame(now){
-    raf=requestAnimationFrame(frame);
-    const W=Math.max(1,innerWidth*scale|0),H=Math.max(1,innerHeight*scale|0);
-    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-    k+=((view==='setup'?1:.32)-k)*.05;
-    const pts=new Float32Array(24);
-    trail.forEach((p,i)=>{const life=Math.max(0,1-(now-p.at)/900);pts.set([p.x/innerHeight,(innerHeight-p.y)/innerHeight,life],i*3)});
-    gl.uniform3fv(uP,pts);gl.uniform2f(uR,W,H);gl.uniform1f(uT,now/1000);gl.uniform1f(uK,k);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-  }
-  document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);if(!document.hidden)raf=requestAnimationFrame(frame)});
-  raf=requestAnimationFrame(frame);
-}
-
 try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.ps&&saved.phase!=='end'){s=saved;view='game';evSeen=s.round;warnSeen=s.warned.length;if(s.phase==='settle')shareSeen=s.round}}catch{}
 window.__state=()=>s;
 window.__lang=v=>{lang=v;render()};
-smoke();
+smokeBg($('#bg'),still);
 render();
 })();
