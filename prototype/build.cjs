@@ -7,7 +7,7 @@ function read(file, encoding) {
 }
 
 let page = read('page.tpl', 'utf8');
-for (const [marker, file] of Object.entries({STYLE: 'style.css', I18N: 'i18n.js', ENGINE: 'engine.js', UI: 'ui.js'})) {
+for (const [marker, file] of Object.entries({STYLE: 'style.css', I18N: 'i18n.js', ENGINE: 'engine.js', SHADER: 'shader.js', UI: 'ui.js'})) {
   page = page.replace('/*' + marker + '*/', () => read(file, 'utf8'));
 }
 for (const [marker, file] of Object.entries({portraits: 'assets/talent-comics.jpg', portraits2: 'assets/talent-comics-2.jpg', portraits3: 'assets/talent-comics-3.jpg', portraits4: 'assets/talent-comics-4.jpg', cardsC: 'assets/compute-cards.jpg', cardsD: 'assets/data-cards.jpg'})) {

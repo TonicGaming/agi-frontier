@@ -59,6 +59,7 @@
 <dialog id="dlg"></dialog>
 <script>/*I18N*/</script>
 <script>/*ENGINE*/</script>
+<script>/*SHADER*/</script>
 <script>/*UI*/</script>
 </body>
 </html>
