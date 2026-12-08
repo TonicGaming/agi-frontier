@@ -13,7 +13,7 @@ test('算力点数不设上限（每槽最多 4 张）：越多工期越短、�
   const s=toOps(R.create([1,0],5,{humans:[0,1]}));
   const p=s.ps[s.turn];p.cloud=0;
   p.compute=[1,2,3,4,5,6].map(v=>card(900+v,v));p.compute[5].v=9;
-  const d=[p.data[0].id];
+  p.data=[{id:950,q:5}];const d=[950];
   const slow=R.plan(s,s.turn,[-1],[901],d), fast=R.plan(s,s.turn,[-1],[903,904,905,906],d);
   assert.ok(fast.valid&&fast.C===21);
   assert.ok(fast.rounds<slow.rounds);
@@ -215,12 +215,12 @@ test('数据训后损耗：训练中锁在项目里；完工后 1★ 丢弃，2�
   assert.deepEqual(p.data.filter(d=>d.id>900).map(d=>d.q).sort(),[1,2]);
 });
 
-test('国家：星条收入 +1；东方每轮多一份 1★ 数据；合规训练对齐 +1；出口管制只罚东方', ()=>{
+test('国家：星条收入 +1；东方每轮多一份免费 1★；合规训练对齐 +1；出口管制只罚东方', ()=>{
   const us=R.FIRMS.findIndex(f=>f.k==='cash'),cn=R.FIRMS.findIndex(f=>f.nat==='cn'&&f.k==='eng'),eu=R.FIRMS.findIndex(f=>f.nat==='eu'&&f.k==='ap');
   assert.deepEqual(['us','cn','eu'].map(n=>R.FIRMS.filter(f=>f.nat===n).length>=2),[true,true,true]);
   const s=R.create([us,cn,eu],3,{humans:[0,1,2]});
-  // 东方开局：自带 1★ + 国家 1★（+ 开源浪潮时再 1）
-  assert.equal(s.ps[1].data.length-s.ps[0].data.length,1);
+  // 每家每轮免费一份 1★；东方再多一份 1★。
+  assert.equal(s.ps[0].free.q,1);assert.equal(s.ps[1].data.length-s.ps[0].data.length,1);
   toOps(s);
   const p=s.ps[2],q=s.ps[0];p.cash=q.cash=30;p.data=[{id:1,q:2}];q.data=[{id:2,q:2}];p.talents=q.talents=[-1];
   const a=R.plan(s,2,[-1],[],[1]),b=R.plan(s,0,[-1],[],[2]);
@@ -439,4 +439,34 @@ test('24 张人才：新人有 0 项属性也能正常算——工资、折扣�
   const y=R.attackPlan(t,0,R.PROBLEMS[0].id,[16,17],[]);
   assert.equal(y.R,0);assert.equal(y.rate,3);assert.ok(y.valid);
   assert.equal(y.discount,3);
+});
+
+test('数据定能力上限：明星团队配 1★ 增幅很低、普通团队配 5★ 增幅高；瓶颈标得出来；拍卖数据只有 2★–5★', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]})),a=s.turn,p=s.ps[a];
+  p.cash=60;p.compute=[card(901,6),card(902,6)];p.cloud=0;p.talents=[-1,1,4];
+  p.data=[{id:1,q:1},{id:2,q:5}];
+  const stars=R.plan(s,a,[1,4],[901,902],[1]),modest=R.plan(s,a,[-1],[901],[2]);
+  assert.equal(stars.ceil,2);assert.ok(stars.gains.every(g=>g<=2+1));assert.equal(stars.limit,'data');
+  assert.equal(modest.ceil,10);assert.ok(modest.gains[5]>stars.gains[5]);assert.notEqual(modest.limit,'data');
+  assert.equal(R.plan(s,a,[1,4],[901,902],[]).valid,false,'没有数据不能开训');
+  for(let seed=1;seed<40;seed++){const t=R.create([1,0],seed);for(const l of t.lots)if(l.kind==='data')assert.ok(l.q>=2&&l.q<=5)}
+  // 数据损耗链：5★→4★→3★→2★→1★→丢弃。
+  assert.equal(R.C.maxStar,5);
+});
+
+test('回看快照：打完的局每轮都有每家的快照；本轮资金流水之和 = 资金变化', ()=>{
+  for(const n of [2,3,4]){
+    const s=R.create([0,1,2,3].slice(0,n),77+n,{humans:[]});
+    for(let k=0;s.phase!=='end'&&k<20000;k++)R.apply(s,R.bot(s));
+    assert.equal(s.hist.length,s.round);
+    s.hist.forEach((h,r)=>{
+      assert.equal(h.snaps.length,n);
+      h.snaps.forEach((x,i)=>{
+        const sum=Object.values(x.flow).reduce((a,b)=>a+b,0);
+        const prev=r?s.hist[r-1].snaps[i].cash:x.cash0;
+        assert.equal(x.cash0,prev,'轮初资金接上一轮结算后的资金');
+        assert.equal(x.cash-x.cash0,sum,'第 '+(r+1)+' 轮 '+i+' 号资金对不上');
+      });
+    });
+  }
 });

@@ -9,7 +9,7 @@ const T={
   'firm.grot.name':['gRot','gRot'],'firm.grot.en':['gRot','gRot'],'firm.grot.cn':['烂梗云','烂梗云'],'firm.grot.pre':['Rot','Rot'],'firm.grot.perk':['开局多一张 2 点算力','Extra 2-point compute card'],
   'firm.deeppeek.name':['DeepPeek','DeepPeek'],'firm.deeppeek.en':['DeepPeek','DeepPeek'],'firm.deeppeek.cn':['深窥科技','深窥科技'],'firm.deeppeek.pre':['Peek','Peek'],'firm.deeppeek.perk':['训练工作量 12 → 9','Training work 12 → 9'],
   'firm.gemineye.name':['GemInEye','GemInEye'],'firm.gemineye.en':['GemInEye','GemInEye'],'firm.gemineye.cn':['双子眼','双子眼'],'firm.gemineye.pre':['Gem','Gem'],'firm.gemineye.perk':['开局已部署 1/1 模型，资金 +2','Starts with a 1/1 model, cash +2'],
-  'firm.mates.name':['Mates','Mates'],'firm.mates.en':['Mates','Mates'],'firm.mates.cn':['元友会','元友会'],'firm.mates.pre':['Llamb','Llamb'],'firm.mates.perk':['开局自带 2★ 数据','Starts with 2★ data'],
+  'firm.mates.name':['Mates','Mates'],'firm.mates.en':['Mates','Mates'],'firm.mates.cn':['元友会','元友会'],'firm.mates.pre':['Llamb','Llamb'],'firm.mates.perk':['开局自带 4★ 数据','Starts with 4★ data'],
   'firm.mistrial.name':['Mistrial','Mistrial'],'firm.mistrial.en':['Mistrial','Mistrial'],'firm.mistrial.cn':['风审所','风审所'],'firm.mistrial.pre':['Mistrial','Mistrial'],'firm.mistrial.perk':['能力−对齐 ≤2 时每轮 AGI +2','AGI +2 a round while cap−align ≤2'],
   'firm.perplexed.name':['PerpleXed','PerpleXed'],'firm.perplexed.en':['PerpleXed','PerpleXed'],'firm.perplexed.cn':['困惑搜索','困惑搜索'],'firm.perplexed.pre':['Perp','Perp'],'firm.perplexed.perk':['训练能力 +1','Training capability +1'],
   'firm.hugging.name':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.en':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.cn':['抱抱翻车社','抱抱翻车社'],'firm.hugging.pre':['Hug','Hug'],'firm.hugging.perk':['每轮多 1 次行动','+1 action a round'],
@@ -21,7 +21,7 @@ const T={
   // ---------- 国家 ----------
   'nat.us.short':['星条','Stars'],'nat.cn.short':['东方','East'],'nat.eu.short':['合规','Brussels'],
   'nat.us.name':['星条估值合众国','United States of Valuation'],'nat.us.perk':['每轮收入 +1','Income +1 a round'],
-  'nat.cn.name':['东方算力共和国','People’s Republic of Compute'],'nat.cn.perk':['每轮多一份 1★ 数据','Extra 1★ data a round'],
+  'nat.cn.name':['东方算力共和国','People’s Republic of Compute'],'nat.cn.perk':['每轮再多一份免费 1★','One more free 1★ a round'],
   'nat.eu.name':['布鲁塞尔合规联盟','Brussels Compliance Union'],'nat.eu.perk':['训练对齐 +1','Training alignment +1'],
   // ---------- 人才 ----------
   'talent.0.name':['黄任算','Jensum Wattage'],'talent.0.role':['首席工程师','Chief Engineer'],
@@ -63,7 +63,7 @@ const T={
   'card.crunch.name':['加班冲刺','Crunch Time'],'card.crunch.effect':['最长的训练工期 −1','Longest training −1 round'],'card.crunch.need':['有剩余工期 ≥2 的训练','Have a training with ≥2 rounds left'],'card.crunch.when':['立即','Now'],
   'card.cloud.name':['云端扩容','Cloud Burst'],'card.cloud.effect':['本轮推理容量 +3','Inference +3 this round'],'card.cloud.need':['无','None'],'card.cloud.when':['结算时','At settlement'],
   'card.paper.name':['安全白皮书','Safety White Paper'],'card.paper.effect':['AGI +3','AGI +3'],'card.paper.need':['已部署模型 能力−对齐 ≤2','Deployed model cap−align ≤2'],'card.paper.when':['立即','Now'],
-  'card.clean.name':['数据清洗','Data Cleaning'],'card.clean.effect':['最低星的一份数据 +1★','Lowest data +1★'],'card.clean.need':['有 3★ 以下的数据','Have data below 3★'],'card.clean.when':['立即','Now'],
+  'card.clean.name':['数据清洗','Data Cleaning'],'card.clean.effect':['最低星的一份数据 +1★','Lowest data +1★'],'card.clean.need':['有 5★ 以下的数据','Have data below 5★'],'card.clean.when':['立即','Now'],
   'card.resale.name':['算力拍卖','Compute Auction'],'card.resale.effect':['把一张闲置算力拍给对手，成交款归你','Auction an idle compute card to rivals; you keep the price'],'card.resale.need':['有闲置算力','Have idle compute'],'card.resale.when':['立即','Now'],
   'card.rent.name':['租用算力','Rent Compute'],'card.rent.effect':['向对手出价租一张算力，本轮后归还','Offer to rent a rival’s compute until round end'],'card.rent.need':['对手有闲置算力','A rival has idle compute'],'card.rent.when':['立即','Now'],
   'card.poison.name':['数据投毒','Data Poisoning'],'card.poison.effect':['对手最高星数据 −1★，1★ 作废','Rival’s best data −1★; 1★ is destroyed'],'card.poison.need':['对手有数据','A rival has data'],'card.poison.when':['立即','Now'],

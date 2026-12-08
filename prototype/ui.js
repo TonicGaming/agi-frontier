@@ -2,7 +2,7 @@
 // 所有文字经 L(key) 从 i18n.js 取中文 / 英文；引擎只给 id 和参数。
 (function(){
 'use strict';
-const R=window.Rules,I=window.I18N,ME=0,SAVE='frontier-stage-v3',LANG='frontier-lang';
+const R=window.Rules,I=window.I18N,ME=0,SAVE='frontier-stage-v4',LANG='frontier-lang';
 const $=q=>document.querySelector(q);
 let lang=(()=>{try{const v=localStorage.getItem(LANG);if(v==='zh'||v==='en')return v}catch{}return /^zh/i.test(navigator.language||'')?'zh':'en'})();
 const L=(k,p)=>I.t(lang,k,p);
