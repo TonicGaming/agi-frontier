@@ -709,12 +709,12 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 dialog .flavor{font-style:italic}
 
 /* ---------- 窄屏 / 矮屏：整页纵向滚动，「我的状态」固定在底部 ---------- */
-@media (max-width:1100px) and (min-width:701px){
+@media (max-width:1100px) and (min-width:901px),(max-width:1100px) and (min-width:701px) and (orientation:landscape){
   .libs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ops{grid-template-columns:minmax(180px,220px) minmax(0,1fr) minmax(220px,270px)}
   .mystat{width:250px}
 }
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   html,body{height:auto;overflow:visible}
   body{display:block;min-height:100dvh;padding-bottom:118px}
   #band{position:sticky;top:0;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;padding:6px 10px}
@@ -906,7 +906,7 @@ dialog.closing{animation:dlgOut var(--d2) var(--ease) both}
 .job .ib.sm{min-height:32px;padding:0 10px;margin-left:auto}
 dialog .jobs{margin-top:4px}
 
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   body{padding-bottom:calc(var(--dockh,118px) + 8px)}
   .natg:nth-child(2) .firms{grid-template-columns:minmax(0,1fr)}
   .natgs{grid-template-columns:minmax(0,1fr)}
@@ -967,7 +967,7 @@ dialog .jobs{margin-top:4px}
 .q .res small{display:inline-flex;align-items:center;gap:2px;font:600 var(--t-2)/1 var(--body);color:var(--mute);white-space:nowrap}
 .q .res{display:flex;align-items:center;gap:4px;justify-content:flex-end}
 .evchip em{font-style:normal;font-weight:600;opacity:.8;margin-right:4px}
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   .opps{gap:4px;margin-top:0;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:2px}
   .oc{flex:none}
   .mystat .jobs{overflow:hidden;contain:inline-size}
@@ -982,13 +982,13 @@ dialog .jobs{margin-top:4px}
 .dockr>.jobs{display:flex;flex-wrap:wrap;gap:6px}
 .dockr>.jobs .job{flex:0 1 auto;flex-wrap:nowrap;box-shadow:var(--sh1);background:var(--card)}
 .dockr>.jobs .jbar{width:70px;flex:none}
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   .mystat .jobs{display:grid}
   .dockr>.jobs{display:none}
 }
 .tok .wage{position:absolute;top:2px;right:2px;display:inline-flex;align-items:center;gap:1px;padding:0 3px;border-radius:5px;background:hsl(var(--h) 30% 97%/.9);font:700 9.5px/1.4 var(--display);color:var(--ink)}
 .tok .wage .i{font-size:9px}
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   .qg{flex-wrap:wrap;min-width:0;max-width:100%}
   #stage{overflow-x:clip}
 }
@@ -1087,7 +1087,7 @@ dialog .jobs{margin-top:4px}
 .transport{display:flex;flex-direction:column;gap:8px}
 .transport .scrub{width:100%;accent-color:var(--turn)}
 .transport .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   .replay{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   .replay .chart{min-height:220px}
   .rpanel{overflow:visible}
@@ -1109,13 +1109,13 @@ dialog .dc{padding-bottom:0}
 dialog .dc>.row{position:sticky;bottom:0;z-index:1;padding:10px 0 18px;background:var(--card)}
 dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-top:12px;border-top:1px solid var(--bg2)}
 .ib.bad{background:var(--doom);color:#fff}
-@media (min-width:701px) and (min-height:521px){
+@media (min-width:901px) and (min-height:521px),(min-width:701px) and (min-height:521px) and (orientation:landscape){
   #stage{overflow:auto;overscroll-behavior:contain}
   #dock{max-height:clamp(150px,36vh,340px);overflow-y:auto}
   #dock .libs:not(.live){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
   #dock .libs:not(.live)>.lib{flex:none}
 }
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   dialog{inset:8px;margin:auto;max-height:calc(100dvh - 16px)}
 }
 
@@ -1125,7 +1125,7 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
 .d20 .roller b{font:800 var(--t1)/1 var(--display)}
 .d20 .poly.idle span{animation:none;opacity:.6}
 .d20 .poly.done span{animation:none}
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   /* 手机：本阶段主按钮固定在底部同一位置 */
   .scene.settle .d20>.go{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;justify-content:center;min-height:48px;box-shadow:var(--sh3)}
   .scene.settle{padding-bottom:84px}
@@ -1150,7 +1150,7 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
 @media (max-height:520px){#band{position:relative}}
 @keyframes fadeOnly{from{opacity:0}}
 /* 手机：每个阶段的主操作固定在底部（「我的状态」条上方）同一位置 */
-@media (max-width:700px),(max-height:520px){
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
   .scene{animation-name:fadeOnly}
   .scene.auction .bids,.scene.end>.row,.scene.deploy .decbtn,.turnbox{position:fixed;left:8px;right:8px;bottom:calc(var(--msh,0px) + 8px + env(safe-area-inset-bottom));z-index:27;display:flex;justify-content:center;gap:8px;padding:8px;border-radius:14px;background:var(--card);box-shadow:var(--sh3)}
   .turnbox{left:auto}
@@ -2848,7 +2848,7 @@ function sOps(){
 // 手牌（底部右）：不能打的牌照样能变卖；打出键置灰并写明原因。
 function handRow(){
   const p=s.ps[ME],myTurn=s.turn===ME&&!pending&&!s.mini;
-  const hand=p.hand.map(c=>{const k=R.CARDS[c],ok=myTurn&&R.canPlay(s,ME,c),w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}];
+  const hand=p.hand.map(c=>{const k=R.CARDS[c],w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}],ok=myTurn&&R.canPlay(s,ME,c)&&!w.some(x=>x.k==='ap');
     // 手牌：固定区块——牌名 + 费用 / 效果（最多 3 行，全文在点开的弹窗里）/ 条件与时机两枚小签 / 不能打的原因（预留一行）/ 打出 + 变卖。
     const need=L('card.'+c+'.need'),when=L('card.'+c+'.when');
     return '<div class="card hcard'+(k.fin?' fin':'')+'" data-act="info" data-card="'+c+'" tabindex="0" role="button" aria-label="'+esc(L('card.'+c+'.name'))+'">'+
@@ -2965,7 +2965,7 @@ function sReplay(){
   const H=s.hist,N=H.length,k=Math.max(Math.min(replay.step,N),N?1:0),m=replay.m,sub=replay.sub[m],at=replay.hov&&replay.hov<=k?replay.hov:k;
   const doom=m==='doom',ser=doom?[H.map(h=>h.faces)]:s.ps.map((_,i)=>H.map(h=>rval(h.snaps[i],m,sub)));
   const all=ser.flat().concat(doom?H.map(h=>h.d20):[]),lo=Math.min(0,...all),top=Math.max(1,...all,m==='agi'?R.C.goal:0,doom?20:0);
-  const W=innerWidth<700?360:600,Ht=240,X=r=>36+(r-1)*(W-56)/Math.max(1,N-1),Y=v=>Ht-22-(v-lo)*(Ht-40)/(top-lo);
+  const W=innerWidth<900?360:600,Ht=240,X=r=>36+(r-1)*(W-56)/Math.max(1,N-1),Y=v=>Ht-22-(v-lo)*(Ht-40)/(top-lo);
   const col=i=>doom?'var(--doom)':color(s.ps[i].f);
   const lines=ser.map((v,i)=>{const pts=v.slice(0,k).map((y,r)=>X(r+1)+','+Y(y)).join(' ');
     return '<polyline points="'+pts+'" fill="none" stroke="'+col(i)+'" stroke-width="'+(i===ME||doom?4.5:2.5)+'" opacity="'+(i===ME||doom?1:.8)+'" stroke-linejoin="round"/>'+
@@ -3214,7 +3214,7 @@ document.addEventListener('click',e=>{
     case 'rcounter':act({t:'counter',amt:counter});break;
     case 'cup':counter++;render();break;
     case 'cdown':counter=Math.max(0,counter-1);render();break;
-    case 'sell':if(sellArm!==el.dataset.card){sellArm=el.dataset.card;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},D(3000));render();break}
+    case 'sell':if(sellArm!==el.dataset.card){sellArm=el.dataset.card;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},3000);render();break}
       sellArm=null;cardOut(el.dataset.card,true);act({t:'sell',card:el.dataset.card});break;
     case 'info':info(el.dataset.card);break;
     case 'kinfo':kinfo(+el.dataset.i);break;

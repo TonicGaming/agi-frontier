@@ -442,7 +442,7 @@ function sOps(){
 // 手牌（底部右）：不能打的牌照样能变卖；打出键置灰并写明原因。
 function handRow(){
   const p=s.ps[ME],myTurn=s.turn===ME&&!pending&&!s.mini;
-  const hand=p.hand.map(c=>{const k=R.CARDS[c],ok=myTurn&&R.canPlay(s,ME,c),w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}];
+  const hand=p.hand.map(c=>{const k=R.CARDS[c],w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}],ok=myTurn&&R.canPlay(s,ME,c)&&!w.some(x=>x.k==='ap');
     // 手牌：固定区块——牌名 + 费用 / 效果（最多 3 行，全文在点开的弹窗里）/ 条件与时机两枚小签 / 不能打的原因（预留一行）/ 打出 + 变卖。
     const need=L('card.'+c+'.need'),when=L('card.'+c+'.when');
     return '<div class="card hcard'+(k.fin?' fin':'')+'" data-act="info" data-card="'+c+'" tabindex="0" role="button" aria-label="'+esc(L('card.'+c+'.name'))+'">'+
@@ -559,7 +559,7 @@ function sReplay(){
   const H=s.hist,N=H.length,k=Math.max(Math.min(replay.step,N),N?1:0),m=replay.m,sub=replay.sub[m],at=replay.hov&&replay.hov<=k?replay.hov:k;
   const doom=m==='doom',ser=doom?[H.map(h=>h.faces)]:s.ps.map((_,i)=>H.map(h=>rval(h.snaps[i],m,sub)));
   const all=ser.flat().concat(doom?H.map(h=>h.d20):[]),lo=Math.min(0,...all),top=Math.max(1,...all,m==='agi'?R.C.goal:0,doom?20:0);
-  const W=innerWidth<700?360:600,Ht=240,X=r=>36+(r-1)*(W-56)/Math.max(1,N-1),Y=v=>Ht-22-(v-lo)*(Ht-40)/(top-lo);
+  const W=innerWidth<900?360:600,Ht=240,X=r=>36+(r-1)*(W-56)/Math.max(1,N-1),Y=v=>Ht-22-(v-lo)*(Ht-40)/(top-lo);
   const col=i=>doom?'var(--doom)':color(s.ps[i].f);
   const lines=ser.map((v,i)=>{const pts=v.slice(0,k).map((y,r)=>X(r+1)+','+Y(y)).join(' ');
     return '<polyline points="'+pts+'" fill="none" stroke="'+col(i)+'" stroke-width="'+(i===ME||doom?4.5:2.5)+'" opacity="'+(i===ME||doom?1:.8)+'" stroke-linejoin="round"/>'+
@@ -808,7 +808,7 @@ document.addEventListener('click',e=>{
     case 'rcounter':act({t:'counter',amt:counter});break;
     case 'cup':counter++;render();break;
     case 'cdown':counter=Math.max(0,counter-1);render();break;
-    case 'sell':if(sellArm!==el.dataset.card){sellArm=el.dataset.card;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},D(3000));render();break}
+    case 'sell':if(sellArm!==el.dataset.card){sellArm=el.dataset.card;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},3000);render();break}
       sellArm=null;cardOut(el.dataset.card,true);act({t:'sell',card:el.dataset.card});break;
     case 'info':info(el.dataset.card);break;
     case 'kinfo':kinfo(+el.dataset.i);break;
