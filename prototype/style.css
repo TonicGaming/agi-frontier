@@ -1148,5 +1148,7 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
   .scene{animation-name:fadeOnly}
   .scene.auction .bids,.scene.end>.row,.scene.deploy .decbtn,.turnbox{position:fixed;left:8px;right:8px;bottom:calc(var(--msh,0px) + 8px + env(safe-area-inset-bottom));z-index:27;display:flex;justify-content:center;gap:8px;padding:8px;border-radius:14px;background:var(--card);box-shadow:var(--sh3)}
   .turnbox{left:auto}
-  .scene{padding-bottom:calc(var(--msh,0px) + 90px)}
+  /* 给固定的主操作条留出位置：底栏有内容时留在底栏末尾，否则留在场景末尾 */
+  body:has(#dock:empty) .scene{padding-bottom:calc(var(--msh,0px) + 90px)}
+  #dock:not(:empty){padding-bottom:calc(var(--msh,0px) + 90px)}
 }
