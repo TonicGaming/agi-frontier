@@ -116,11 +116,11 @@ const T={
   'why.turn':['不是你的回合','Not your turn'],'why.cash':['资金差 ₡{n}','Short ₡{n}'],'why.noShelf':['没有候选模型','No candidate model'],'why.ap':['行动已用完','No actions left'],
   'why.nego':['谈判进行中','Negotiation in progress'],'why.noTeam':['缺人才','Need talent'],'why.teamMax':['团队最多 4 人','Team max 4'],'why.noData':['缺数据','Need data'],
   'why.dataMax':['数据最多 {n} 份','Data max {n}'],'why.computeMax':['算力最多 {n} 张','Compute max {n}'],'why.taken':['已被攻克','Already solved'],'why.modelCap':['需部署能力 ≥{n}','Need deployed capability ≥{n}'],
-  'why.probBusy':['已有攻关项目','Already attacking a problem'],'why.gone':['已被签走','Already taken'],'why.holdMax':['最多持有 {n} 份','Hold max {n}'],'why.excl':['独家合同冲突','Exclusivity conflict'],
+  'why.probBusy':['已有攻关项目，只能放弃','Already on a problem; abandon it first'],'why.noProb':['没有攻关项目','No problem in progress'],'why.gone':['已被签走','Already taken'],'why.holdMax':['最多持有 {n} 份','Hold max {n}'],'why.excl':['独家合同冲突','Exclusivity conflict'],
   'why.pickProb':['先选难题','Pick a problem'],'why.offers':['报价次数已用完','No offers left'],'why.pick':['先选目标','Pick a target'],
   // ---------- 出牌记录 ----------
-  'act.train':['开训','Train'],'act.attack':['攻关','Attack'],'act.sell':['变卖','Sell'],'act.contract':['签约','Sign'],'act.end':['收手','Pass'],
-  'play.train':['{n} 人 · 算力 {c} · {q}★ · {r} 轮','{n} staff · compute {c} · {q}★ · {r} rds'],'play.attack':['{prob} · 每轮 {rate}/{work}','{prob} · {rate}/{work} a round'],
+  'act.train':['开训','Train'],'act.attack':['攻关','Attack'],'act.abandon':['放弃攻关','Abandon'],'act.sell':['变卖','Sell'],'act.contract':['签约','Sign'],'act.end':['收手','Pass'],
+  'play.train':['{n} 人 · 算力 {c} · {q}★ · {r} 轮','{n} staff · compute {c} · {q}★ · {r} rds'],'play.attack':['{prob} · 每轮 {rate}/{work}','{prob} · {rate}/{work} a round'],'play.abandon':['{prob} · 进度 {n}/{work} 清零','{prob} · {n}/{work} progress lost'],
   'play.fin':['目标 {req}','Target {req}'],'play.sell':['{cardName}','{cardName}'],'play.contract':['{client}','{client}'],
   'play.poisonKill':['{firm} 的 1★ 数据作废','{firm} lost a 1★ data'],'play.poisonHit':['{firm} 数据 {from}★ → {to}★','{firm} data {from}★ → {to}★'],
   'play.resale':['算力 {v} 开拍','Compute {v} up for auction'],'play.resaleSold':['算力 {v} 以 {n} 卖给 {firm}','Compute {v} sold to {firm} for {n}'],'play.resaleUnsold':['算力 {v} 流拍','Compute {v} unsold'],
@@ -173,7 +173,7 @@ const T={
   'ui.winGoal':['率先达到 AGI {n}','First to AGI {n}'],'ui.winTime':['第 {n} 轮时 AGI 最高','Top AGI at round {n}'],'ui.replay':['回看','Replay'],'ui.again':['再来一局','Play again'],
   'ui.moments':['关键时刻','Key moments'],'ui.skip':['跳过','Skip'],'ui.rewatch':['重播','Rewatch'],'ui.back':['返回','Back'],
   'ui.close':['关闭','Close'],'ui.remove':['移出','Remove'],'ui.add':['放入','Add'],'ui.req':['要求','Requires'],'ui.rew':['奖励','Reward'],'ui.due':['截止','Due'],'ui.term':['期限','Term'],
-  'ui.nRounds':['{n} 轮','{n} rounds'],'ui.pen':['罚则','Penalty'],'ui.work':['工作量','Work'],'ui.target':['攻关这题','Target this'],
+  'ui.nRounds':['{n} 轮','{n} rounds'],'ui.pen':['罚则','Penalty'],'ui.work':['工作量','Work'],'ui.target':['攻关这题','Target this'],'ui.abandon':['放弃','Abandon'],'ui.jobs':['在做','In progress'],'ui.left':['剩余','Left'],'ui.progress':['进度','Progress'],'ui.lost':['进度清零，费用不退','Progress lost, fee kept'],
   'ui.noChange':['没有数值变化','No changes'],'ui.auctionGo':['开拍','Auction'],'ui.trainAnyway':['仍然开训','Train anyway'],'ui.ok':['知道了','Got it'],
   'ui.nearWin':['逼近 AGI {n}：拦住它，或者抢在它前面。','Closing in on AGI {n}: stop it, or get there first.']
 };

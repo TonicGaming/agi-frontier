@@ -398,3 +398,26 @@ test('稀碎科技每轮多抽 1 张、资金 +1；智不谱攻关进度 +3、�
   ['zh','en'].forEach(l=>R.FIRMS.forEach(f=>assert.ok(I.t(l,'firm.'+f.id+'.pre'))));
   assert.equal(I.t('zh','firm.qianya.pre'),'千鸭');
 });
+
+test('放弃攻关：花 1 行动；人才释放、算力本轮不做推理、进度清零、费用不退；难题仍可接；攻关中不能换题；没行动不能放弃', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const a=s.turn,p=s.ps[a],pr=R.PROBLEMS[0];
+  p.cash=40;p.ap=3;p.talents=[-1,0];p.compute=[card(501,6),card(502,2)];p.cloud=0;
+  p.model={id:1,name:null,f:p.f,v:1,cap:pr.cap+2,safe:5};
+  R.apply(s,{t:'attack',pid:pr.id,team:[0],compute:[501]});
+  const j=p.jobs.find(j=>j.kind==='prob');j.progress=3;
+  assert.ok(R.blockers(s,a,{t:'attack',pid:R.PROBLEMS[1].id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'),'不能换题');
+  // 轮到 a 再行动（对手先收手）。
+  while(s.turn!==a)R.apply(s,{t:'end'});
+  const cash=p.cash,ap=p.ap;
+  p.ap=0;assert.ok(R.blockers(s,a,{t:'abandon'}).some(w=>w.k==='ap'));p.ap=ap;
+  R.apply(s,{t:'abandon'});
+  assert.equal(p.ap,ap-1);assert.equal(p.cash,cash);
+  assert.ok(!p.jobs.some(j=>j.kind==='prob'));
+  assert.ok(R.freeTalents(p).includes(0));
+  assert.ok(R.freeCompute(p).some(c=>c.id===501));
+  assert.equal(R.capacity(p),2,'放回的算力本轮不做推理');
+  assert.ok(s.problems.includes(pr.id));
+  assert.deepEqual(s.plays[s.plays.length-1].d,{k:'abandon',pid:pr.id,n:3,work:j.work});
+  assert.ok(R.blockers(s,a,{t:'abandon'}).some(w=>w.k==='noProb'));
+});

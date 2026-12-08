@@ -241,6 +241,8 @@ function blockers(s,seat,a){
     if(p.jobs.some(j=>j.kind==='prob'))out.push({k:'probBusy'});
     if(!(a.team||[]).length)out.push({k:'noTeam'});
     if((a.team||[]).length&&p.cash<x.cost)short(x.cost-p.cash);
+  }else if(a.t==='abandon'){
+    if(!p.jobs.some(j=>j.kind==='prob'))out.push({k:'noProb'});
   }else if(a.t==='card'){
     const k=CARDS[a.card];
     if(p.cash<k.cost)short(k.cost-p.cash);
@@ -594,6 +596,10 @@ function apply(s,a){
       p.cash-=x.cost;
       p.jobs.push({kind:'prob',pid:a.pid,team:a.team.slice(),compute:a.compute.slice(),rate:x.rate,work:x.work,progress:0});
       d={k:'attack',pid:a.pid,rate:x.rate,work:x.work};
+    }else if(a.t==='abandon'){
+      // 放弃攻关：花 1 行动；进度清零、开工费不退；人才立即空闲，算力照完工规则本轮不能做推理；难题留在库里，谁都能接。
+      const j=p.jobs.find(j=>j.kind==='prob');if(!j)throw Error('no problem to abandon');
+      release(p,j);d={k:'abandon',pid:j.pid,n:j.progress,work:j.work};
     }else if(a.t==='card'){
       if(!canPlay(s,seat,a.card))throw Error('cannot play '+a.card);
       // 先校验目标，再扣费。
@@ -712,6 +718,12 @@ function bot(s){
     const will=Math.min(m.card.v+1,p.cash-2);
     if(m.amt<=will)return {t:'accept'};
     return m.history.length<3&&last.seat!==seat?{t:'counter',amt:Math.max(0,will)}:{t:'reject'};
+  }
+  // 攻关明显没戏（对手同题剩余轮数比自己少 2 轮以上）就放弃，把人和算力拿回来。
+  const mine=p.jobs.find(j=>j.kind==='prob');
+  if(mine){
+    const left=j=>Math.ceil((j.work-j.progress)/Math.max(1,j.rate));
+    if(s.ps.some((q,i)=>i!==seat&&q.jobs.some(j=>j.kind==='prob'&&j.pid===mine.pid&&left(j)+2<=left(mine))))return {t:'abandon'};
   }
   const can=c=>canPlay(s,seat,c);
   const gap=p.model?p.model.cap-p.model.safe:0;
