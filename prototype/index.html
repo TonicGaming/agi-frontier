@@ -1184,7 +1184,8 @@ dialog.nointro[open]{animation:none}
 /* 合同卡与难题行：子元素严守卡片边界 */
 .offer,.prob{min-width:0;overflow:hidden}
 .offer .kc,.offer .kreq,.offer .krew,.offer .kcl,.prob b,.prob .kvs{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.offer .kcl .kv,.offer .kcl .tag{white-space:normal;max-width:100%}
+.tabbody>*{flex:none}
+.offer .kcl .kv,.offer .kcl .tag{white-space:normal;flex-wrap:wrap;min-width:0;max-width:100%}
 
 /* A1：结算表——真实列宽、芯片可折行、互不撞列 */
 .d20 .faces{grid-template-columns:repeat(20,minmax(0,1fr));width:100%;max-width:218px}
@@ -1227,7 +1228,7 @@ dialog.nointro[open]{animation:none}
   #dock .libs:not(.live) .tok .poker,#dock .libs:not(.live) .tok .datac{width:30px;font-size:16px}
   #dock .lib{padding:5px 7px;min-width:0}
 }
-@media (max-width:1520px) and (min-width:701px) and (min-height:521px){
+@media (max-width:1620px) and (min-width:701px) and (min-height:521px){
   .opps{gap:5px}
   .oc{padding:2px 7px 2px 3px;gap:4px}
   .oc .kv em{display:none}
