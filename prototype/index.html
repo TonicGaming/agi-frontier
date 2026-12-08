@@ -1034,7 +1034,7 @@ dialog .jobs{margin-top:4px}
 
 /* ======================= 第七轮：手牌组件 ======================= */
 /* 一行排开、固定宽度，放不下时整行横向滚动（右侧渐隐提示）；任何宽度下都一样。牌不重叠，内容不出框。 */
-.hand{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:6px 28px 6px 2px;align-items:stretch;scroll-snap-type:x proximity}
+.hand{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:6px 28px 6px 2px;align-items:stretch}
 .hand .hcard{flex:0 0 188px;width:188px;min-width:0;display:grid;grid-template-rows:auto calc(3 * 1.35em) auto 18px 40px;gap:6px;padding:10px 10px 10px;border-radius:14px;box-sizing:border-box;scroll-snap-align:start;font-size:13px;overflow:visible;height:auto}
 .hand .hcard:hover,.hand .hcard:focus-visible{transform:translateY(-2px);z-index:2}
 .hcard .hd{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
@@ -1162,6 +1162,8 @@ dialog .danger{display:flex;justify-content:flex-start;margin-top:14px;padding-t
 @media (max-width:700px) and (max-height:700px){#band{position:relative}}
 /* 矮屏桌面：底栏再收一点，把高度让给舞台 */
 @media (min-width:901px) and (max-height:820px) and (min-height:521px){#dock{max-height:clamp(120px,28vh,240px)}}
+/* 谈判面板出现时，它就是主操作；底部「结束回合」条让位 */
+body:has(.nego) .turnbox{display:none}
 </style>
 </head>
 <body>
