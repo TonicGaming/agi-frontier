@@ -880,18 +880,21 @@ dialog .flavor{font-style:italic}
 'use strict';
 const T={
   // ---------- 公司（英文名是恶搞名；中文模式下主名沿用英文恶搞名，副标题是中文名） ----------
-  'firm.inhumane.name':['Inhumane','Inhumane'],'firm.inhumane.sub':['非人研究所','Not-Quite-Human Labs'],'firm.inhumane.perk':['训练对齐 +1','Training alignment +1'],
-  'firm.closeai.name':['CloseAI','CloseAI'],'firm.closeai.sub':['闭源会','The Closed-Source Club'],'firm.closeai.perk':['初始资金 +3','Starting cash +3'],
-  'firm.grot.name':['gRot','gRot'],'firm.grot.sub':['烂梗云','Brainrot Cloud'],'firm.grot.perk':['开局多一张 2 点算力','Extra 2-point compute card'],
-  'firm.deeppeek.name':['DeepPeek','DeepPeek'],'firm.deeppeek.sub':['深窥科技','Peeking Deeply Since Tuesday'],'firm.deeppeek.perk':['训练工作量 12 → 9','Training work 12 → 9'],
-  'firm.gemineye.name':['GemInEye','GemInEye'],'firm.gemineye.sub':['双子眼','Twin-Eyed Search'],'firm.gemineye.perk':['开局已部署 1/1 模型，资金 +2','Starts with a 1/1 model, cash +2'],
-  'firm.mates.name':['Mates','Mates'],'firm.mates.sub':['元友会','The Metaverse Friends Club'],'firm.mates.perk':['开局自带 2★ 数据','Starts with 2★ data'],
-  'firm.mistrial.name':['Mistrial','Mistrial'],'firm.mistrial.sub':['风审所','Wind Tribunal'],'firm.mistrial.perk':['能力−对齐 ≤2 时每轮 AGI +2','AGI +2 a round while cap−align ≤2'],
-  'firm.perplexed.name':['PerpleXed','PerpleXed'],'firm.perplexed.sub':['困惑搜索','Confused Search'],'firm.perplexed.perk':['训练能力 +1','Training capability +1'],
-  'firm.hugging.name':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.sub':['抱抱翻车社','Hug-and-Crash Society'],'firm.hugging.perk':['每轮多 1 次行动','+1 action a round'],
-  'firm.qianya.name':['千鸭','Qwack'],'firm.qianya.sub':['千鸭','A Thousand Ducks'],'firm.qianya.perk':['服务市占换 AGI 翻倍','Double AGI from served share'],
-  'firm.moonshort.name':['Moonshort','Moonshort'],'firm.moonshort.sub':['月之近面','Near Side of the Moon'],'firm.moonshort.perk':['训练工程 +1','Training engineering +1'],
-  'firm.nvidea.name':['NVIDEA','NVIDEA'],'firm.nvidea.sub':['英伟点子','Great Ideas Inc.'],'firm.nvidea.perk':['多一张 2 点算力，推理 +1','Extra 2-point compute, inference +1'],
+  // ---------- 公司：英文戏仿名 en、中文戏仿名 cn；name 是当前语言的主名（中文模式下千鸭用中文名，其余沿用英文戏仿名），副标题显示另一种名字 ----------
+  'firm.inhumane.name':['Inhumane','Inhumane'],'firm.inhumane.en':['Inhumane','Inhumane'],'firm.inhumane.cn':['非人研究所','非人研究所'],'firm.inhumane.pre':['Clod','Clod'],'firm.inhumane.perk':['训练对齐 +1','Training alignment +1'],
+  'firm.closeai.name':['CloseAI','CloseAI'],'firm.closeai.en':['CloseAI','CloseAI'],'firm.closeai.cn':['闭源会','闭源会'],'firm.closeai.pre':['GPT','GPT'],'firm.closeai.perk':['初始资金 +3','Starting cash +3'],
+  'firm.grot.name':['gRot','gRot'],'firm.grot.en':['gRot','gRot'],'firm.grot.cn':['烂梗云','烂梗云'],'firm.grot.pre':['Rot','Rot'],'firm.grot.perk':['开局多一张 2 点算力','Extra 2-point compute card'],
+  'firm.deeppeek.name':['DeepPeek','DeepPeek'],'firm.deeppeek.en':['DeepPeek','DeepPeek'],'firm.deeppeek.cn':['深窥科技','深窥科技'],'firm.deeppeek.pre':['Peek','Peek'],'firm.deeppeek.perk':['训练工作量 12 → 9','Training work 12 → 9'],
+  'firm.gemineye.name':['GemInEye','GemInEye'],'firm.gemineye.en':['GemInEye','GemInEye'],'firm.gemineye.cn':['双子眼','双子眼'],'firm.gemineye.pre':['Gem','Gem'],'firm.gemineye.perk':['开局已部署 1/1 模型，资金 +2','Starts with a 1/1 model, cash +2'],
+  'firm.mates.name':['Mates','Mates'],'firm.mates.en':['Mates','Mates'],'firm.mates.cn':['元友会','元友会'],'firm.mates.pre':['Llamb','Llamb'],'firm.mates.perk':['开局自带 2★ 数据','Starts with 2★ data'],
+  'firm.mistrial.name':['Mistrial','Mistrial'],'firm.mistrial.en':['Mistrial','Mistrial'],'firm.mistrial.cn':['风审所','风审所'],'firm.mistrial.pre':['Mistrial','Mistrial'],'firm.mistrial.perk':['能力−对齐 ≤2 时每轮 AGI +2','AGI +2 a round while cap−align ≤2'],
+  'firm.perplexed.name':['PerpleXed','PerpleXed'],'firm.perplexed.en':['PerpleXed','PerpleXed'],'firm.perplexed.cn':['困惑搜索','困惑搜索'],'firm.perplexed.pre':['Perp','Perp'],'firm.perplexed.perk':['训练能力 +1','Training capability +1'],
+  'firm.hugging.name':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.en':['Hugging Fiasco','Hugging Fiasco'],'firm.hugging.cn':['抱抱翻车社','抱抱翻车社'],'firm.hugging.pre':['Hug','Hug'],'firm.hugging.perk':['每轮多 1 次行动','+1 action a round'],
+  'firm.qianya.name':['千鸭','Qwack'],'firm.qianya.en':['Qwack','Qwack'],'firm.qianya.cn':['千鸭','千鸭'],'firm.qianya.pre':['千鸭','Qwack'],'firm.qianya.perk':['服务市占换 AGI 翻倍','Double AGI from served share'],
+  'firm.moonshort.name':['Moonshort','Moonshort'],'firm.moonshort.en':['Moonshort','Moonshort'],'firm.moonshort.cn':['月之近面','月之近面'],'firm.moonshort.pre':['Kimmy','Kimmy'],'firm.moonshort.perk':['训练工程 +1','Training engineering +1'],
+  'firm.nvidea.name':['NVIDEA','NVIDEA'],'firm.nvidea.en':['NVIDEA','NVIDEA'],'firm.nvidea.cn':['英伟点子','英伟点子'],'firm.nvidea.pre':['Nemo','Nemo'],'firm.nvidea.perk':['多一张 2 点算力，推理 +1','Extra 2-point compute, inference +1'],
+  'firm.minimess.name':['MiniMess','MiniMess'],'firm.minimess.en':['MiniMess','MiniMess'],'firm.minimess.cn':['稀碎科技','稀碎科技'],'firm.minimess.pre':['Mess','Mess'],'firm.minimess.perk':['每轮多抽 1 张牌、资金 +1','+1 card and +1 cash a round'],
+  'firm.glum.name':['GLUM','GLUM'],'firm.glum.en':['GLUM','GLUM'],'firm.glum.cn':['智不谱','智不谱'],'firm.glum.pre':['GLUM','GLUM'],'firm.glum.perk':['攻关进度 +3，难题能力门槛 −3','Problems: +3 progress, −3 model need'],
   // ---------- 国家 ----------
   'nat.us.name':['星条估值合众国','United States of Valuation'],'nat.us.perk':['每轮收入 +1','Income +1 a round'],
   'nat.cn.name':['东方算力共和国','People’s Republic of Compute'],'nat.cn.perk':['每轮多一份 1★ 数据','Extra 1★ data a round'],
@@ -1033,7 +1036,7 @@ const T={
   'ui.busy':['占用','Busy'],'ui.spent':['本轮已用','Used'],'ui.rented':['租','Rent'],'ui.computeN':['算力 {n}','Compute {n}'],'ui.dataN':['数据 {n}★','Data {n}★'],'ui.wage':['工资','Wage'],
   'ui.opp':['对手','Rivals'],'ui.oppN':['{n} 个电脑对手','{n} AI rivals'],'ui.start':['开局','Start'],
   'ui.seller':['卖家','Seller'],'ui.high':['最高价','Top bid'],'ui.won':['已中标','Won'],'ui.out':['已退出','Out'],'ui.bidding':['出价中','Bidding'],'ui.waiting':['等待','Waiting'],'ui.you':['你','You'],
-  'ui.startPrice':['起拍','Start'],'ui.bid':['出价','Bid'],'ui.jump':['跳价','Raise'],'ui.pass':['放弃','Pass'],'ui.lots':['拍品','Lots'],
+  'ui.startPrice':['起拍','Start'],'ui.bid':['出价','Bid'],'ui.jump':['跳价','Raise'],'ui.pass':['放弃','Pass'],'ui.lots':['拍品','Lots'],'kind.talent':['人才','Talent'],'kind.compute':['算力','Compute'],'kind.data':['数据','Data'],
   'ui.accept':['接受','Accept'],'ui.counter':['还价','Counter'],'ui.reject':['拒绝','Reject'],'ui.offer':['出价','Offer'],'ui.openPile':['展开牌堆','Open pile'],
   'ui.train':['训练','Train'],'ui.attack':['攻关','Attack'],'ui.team':['团队','Team'],'ui.fee':['费用','Fee'],'ui.need':['门槛','Needs'],'ui.rate':['每轮','Per round'],'ui.rounds':['工期','Rounds'],
   'combo.ER':['能力+1','Cap+1'],'combo.RS':['对齐+2','Align+2'],'combo.ES':['工期−1','Time−1'],
@@ -1067,20 +1070,22 @@ if(typeof module!=='undefined'&&module.exports)module.exports=I18N;else this.I18
 (function(){
 'use strict';
 
-// id 对应 i18n 的 firm.<id>.*；k 是规则里引用公司特长的键；prefix 是模型默认名前缀。
+// id 对应 i18n 的 firm.<id>.*（中英名字、特长、模型默认名前缀）；k 是规则里引用公司特长的键。
 const FIRMS=[
-  {id:'inhumane',k:'align',  nat:'us',prefix:'Clod'},
-  {id:'closeai', k:'cash',   nat:'us',prefix:'GPT'},
-  {id:'grot',    k:'compute',nat:'us',prefix:'Rot'},
-  {id:'deeppeek',k:'work',   nat:'cn',prefix:'Peek'},
-  {id:'gemineye',k:'model',  nat:'us',prefix:'Gem'},
-  {id:'mates',   k:'data',   nat:'us',prefix:'Llamb'},
-  {id:'mistrial',k:'safe',   nat:'eu',prefix:'Mistrial'},
-  {id:'perplexed',k:'gain',  nat:'us',prefix:'Perp'},
-  {id:'hugging', k:'ap',     nat:'eu',prefix:'Hug'},
-  {id:'qianya',  k:'users',  nat:'cn',prefix:'Qwack'},
-  {id:'moonshort',k:'eng',   nat:'cn',prefix:'Kimmy'},
-  {id:'nvidea',  k:'infer',  nat:'us',prefix:'Nemo'}
+  {id:'inhumane',k:'align',  nat:'us'},
+  {id:'closeai', k:'cash',   nat:'us'},
+  {id:'grot',    k:'compute',nat:'us'},
+  {id:'deeppeek',k:'work',   nat:'cn'},
+  {id:'gemineye',k:'model',  nat:'us'},
+  {id:'mates',   k:'data',   nat:'us'},
+  {id:'mistrial',k:'safe',   nat:'eu'},
+  {id:'perplexed',k:'gain',  nat:'us'},
+  {id:'hugging', k:'ap',     nat:'eu'},
+  {id:'qianya',  k:'users',  nat:'cn'},
+  {id:'moonshort',k:'eng',   nat:'cn'},
+  {id:'nvidea',  k:'infer',  nat:'us'},
+  {id:'minimess',k:'hand',   nat:'cn'},
+  {id:'glum',    k:'lab',    nat:'cn'}
 ];
 const perk=(p,k)=>FIRMS[p.f].k===k;
 const NATIONS=['us','cn','eu'];
@@ -1174,7 +1179,7 @@ function create(firms=[1,0,2,3],seed=1,opts={}){
     if(perk(p,'cash'))p.cash+=3;
     if(perk(p,'compute'))p.compute.push(computeCard(s,2));
     if(perk(p,'infer'))p.compute.push(computeCard(s,2));
-    if(perk(p,'model')){p.model={id:s.uid++,name:'Gem 1',cap:1,safe:1};p.ver=1;p.cash+=2}
+    if(perk(p,'model')){p.model={id:s.uid++,name:null,f:p.f,v:1,cap:1,safe:1};p.ver=1;p.cash+=2}
     if(perk(p,'data'))p.data.push({id:s.uid++,q:2});
     draw(s,p,3);
     return p;
@@ -1266,11 +1271,11 @@ function attackPlan(s,seat,pid,team,computeIds){
   const p=s.ps[seat],pb=PROBLEMS.find(x=>x.id===pid),tal=team.map(talent);
   const comp=computeIds.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean);
   const R=tal.reduce((n,t)=>n+t.res,0),Cm=comp.reduce((n,c)=>n+c.v,0),mc=p.model?p.model.cap:0;
-  const rate=R+Math.floor(Cm/2)+Math.floor(mc/3);
+  const rate=R+Math.floor(Cm/2)+Math.floor(mc/3)+(perk(p,'lab')?3:0);
   const {wages,discount,cost}=teamFee(s,p,tal);
-  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi:0,need:pb?pb.cap:0};
+  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi:0,need:pb?Math.max(0,pb.cap-(perk(p,'lab')?3:0)):0};
   if(!pb||!s.problems.includes(pid))out.why='taken';
-  else if(mc<pb.cap)out.why='model';
+  else if(mc<out.need)out.why='model';
   else if(p.jobs.some(j=>j.kind==='prob'))out.why='busy';
   else if(!teamOk(p,team))out.why='team';
   else if(!computeOk(p,computeIds))out.why='compute';
@@ -1383,7 +1388,7 @@ function startRound(s){
   s.ev=s.eventDeck.pop();
   moment(s,'event',-1,{ev:s.ev});
   for(const p of s.ps){
-    p.agi0=p.agi;p.agiLog=[];p.spent=[];p.data.push({id:s.uid++,q:1});draw(s,p,2);p.promo=0;p.ap=0;
+    p.agi0=p.agi;p.agiLog=[];p.spent=[];p.data.push({id:s.uid++,q:1});draw(s,p,perk(p,'hand')?3:2);if(perk(p,'hand'))p.cash+=1;p.promo=0;p.ap=0;
     p.cloud=(ev(s,'power')?-2:0)+(perk(p,'infer')?1:0)+(evFor(s,p,'export')?-2:0)+(evFor(s,p,'chips')?2:0);
     if(nat(p,'cn'))p.data.push({id:s.uid++,q:1});
     if(evFor(s,p,'natteam'))p.cash+=4;
@@ -1487,7 +1492,7 @@ function startDeploy(s){
       if(j.left>0)continue;
       const roll=1+ri(s,6),gain=j.plan.gains[roll-1],align=j.plan.align+j.red;
       const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
-      const m={id:s.uid++,name:FIRMS[p.f].prefix+' '+(p.ver+1+p.shelf.length),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
+      const m={id:s.uid++,name:null,f:p.f,v:p.ver+1+p.shelf.length,cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
       p.shelf.push(m);release(p,j);
       for(const d of j.data||[])if(d.q>1)p.data.push({id:d.id,q:d.q-1});
       s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe});
@@ -1522,13 +1527,15 @@ function nextDeploy(s){
   s.shareMid=s.ps.map(p=>p.share);
   settle(s);
 }
+// 模型引用：没改名时 name 为空，界面用「公司前缀 + 版本号」按当前语言拼出默认名。
+const mref=m=>({f:m.f,v:m.v,name:m.name});
 // 发布：能力每净增 1 得 C.publish；第一家达到能力 5、10、15…… 再得 C.milestone。
 function publish(s,seat,m){
   const p=s.ps[seat],prev=p.model?p.model.cap:0;
-  if(!s.moments.some(x=>x.type==='first'))moment(s,'first',seat,{name:m.name});
-  p.model={id:m.id,name:m.name,cap:m.cap,safe:m.safe};p.ver++;
+  if(!s.moments.some(x=>x.type==='first'))moment(s,'first',seat,{m:mref(m)});
+  p.model={id:m.id,name:m.name,f:m.f,v:m.v,cap:m.cap,safe:m.safe};p.ver++;
   p.shelf.splice(p.shelf.indexOf(m),1);
-  addAgi(s,p,'deploy',Math.max(0,m.cap-prev)*C.publish,m.name);
+  addAgi(s,p,'deploy',Math.max(0,m.cap-prev)*C.publish,mref(m));
   for(let t=5;t<=m.cap;t+=5)if(!s.milestones.includes(t)){s.milestones.push(t);addAgi(s,p,'milestone',C.milestone,t)}
 }
 // 合同与融资目标结算：达标即兑现并移除；到截止轮仍未达标就执行罚则。返回本轮结果列表。
@@ -1712,8 +1719,8 @@ function apply(s,a){
     for(const [id,name] of Object.entries(a.names||{})){
       const m=p.shelf.find(m=>m.id===+id),clean=String(name||'').trim().slice(0,18);if(m&&clean)m.name=clean;
     }
-    if(a.pick!=null){const m=p.shelf.find(m=>m.id===a.pick);if(!m)throw Error('no such model');publish(s,seat,m);s.launches.push({seat,name:m.name,cap:m.cap,safe:m.safe})}
-    else s.launches.push({seat,name:null});
+    if(a.pick!=null){const m=p.shelf.find(m=>m.id===a.pick);if(!m)throw Error('no such model');publish(s,seat,m);s.launches.push({seat,m:mref(m),cap:m.cap,safe:m.safe})}
+    else s.launches.push({seat,m:null});
     // 候选架最多留 3 个能力最高的模型。
     p.shelf.sort((x,y)=>y.cap-x.cap);p.shelf.length=Math.min(p.shelf.length,3);
     nextDeploy(s);return s;
@@ -1845,7 +1852,8 @@ const BRANDS=[
  ['#374aba','M2 8l5-5 5 5-5 12z M12 8l5-5 5 5-5 12z'],['#963661','M2 18L6 5l6 7 6-7 4 13h-5l-1-5-4 5-4-5-1 5z'],
  ['#976800','M2 5h20l-4 4H2z M5 11h13l-4 4H5z M8 17h7l-4 4H8z'],['#26717d','M2 4h9v4H6v4H2z M13 4h9v8h-4V8h-5z M4 15h7v7H7v-3H4z M14 14h7v4h-3v4h-4z'],
  ['#ad426f','M2 3h7v4H6v6l6 4 6-4V7h-3V3h7v13l-10 7L2 16z'],['#977117','M2 12h8V8a5 5 0 0 1 10 0h3l-3 4v2q-1 7-10 7-7 0-8-9z M15 7h2v2h-2z'],
- ['#76598a','M17 2a10 10 0 1 0 5 16A10 10 0 0 1 17 2z M16 9l5-4-1 6z'],['#427635','M2 2h13v4H6v13H2z M8 8h13v13H8z M12 12v5h5v-5z']
+ ['#76598a','M17 2a10 10 0 1 0 5 16A10 10 0 0 1 17 2z M16 9l5-4-1 6z'],['#427635','M2 2h13v4H6v13H2z M8 8h13v13H8z M12 12v5h5v-5z'],
+ ['#b0303a','M3 3h8l-2 7H3z M13 3h8v6l-7 2z M3 13h6l2 8H3z M12 14l9-2v9h-7z'],['#3a5a7a','M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 6a6 6 0 1 1 0 12a6 6 0 1 1 0-12z M8 16q4-5 8 0v2q-4-4-8 0z']
 ];
 const PHASE=['gavel','ops','rocket','ledger'];
 const KIND={talent:'user',compute:'chip',data:'db'};
@@ -1865,6 +1873,10 @@ const color=f=>BRANDS[f][0];
 const logo=f=>'<svg class="logo" viewBox="0 0 24 24" aria-hidden="true" style="--c:'+color(f)+'"><path fill-rule="evenodd" d="'+BRANDS[f][1]+'"/></svg>';
 const fname=f=>L('firm.'+R.FIRMS[f].id+'.name');
 const nm=i=>fname(s.ps[i].f);
+// 副标题：另一种语言的名字（主名是中文名时给英文名，反之给中文名）。
+const fsub=f=>{const id=R.FIRMS[f].id,cn=L('firm.'+id+'.cn');return fname(f)===cn?L('firm.'+id+'.en'):cn};
+// 模型名：玩家改过名就用改的名字，否则按当前语言拼「公司前缀 + 版本号」。
+const mname=m=>m.name||L('firm.'+R.FIRMS[m.f].id+'.pre')+' '+m.v;
 const natOf=f=>R.FIRMS[f].nat;
 const tname=id=>id===-1?L('talent.res.name'):id>=100?L('talent.gen'+((id-100)%3)+'.name',{n:id-99}):L('talent.'+id+'.name');
 const trole=id=>id===-1?L('talent.res.role'):id>=100?L('talent.gen'+((id-100)%3)+'.role'):L('talent.'+id+'.role');
@@ -1922,7 +1934,7 @@ const penText=p=>L('pen.'+p.k,{n:p.n});
 const left=c=>c.due-s.round+1;
 // AGI 账目一条：来源 + 数值，结算榜与回看共用。
 function agiLabel(x){
-  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('card.'+x.a+'.name'):x.a;
+  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('card.'+x.a+'.name'):x.src==='deploy'?mname(x.a):x.a;
   return L('agi.'+x.src,{a});
 }
 const agiChip=x=>'<span class="ach '+(x.n<0?'neg':'')+'" title="'+esc(agiLabel(x))+'">'+esc(agiLabel(x))+'<b>'+(x.n>0?'+':'−')+Math.abs(x.n)+'</b></span>';
@@ -1957,7 +1969,7 @@ function obligations(p){
     ic(c.src==='fin'?'coin':'sign')+ic(REQ_IC[c.req.k])+'<b>'+c.req.n+'</b><i>'+ic('clock')+left(c)+'</i></span>').join('');
 }
 function modelCard(m,f,cls=''){
-  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(m.name):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
+  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(mname(m)):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
 }
 function me(){
   const p=s.ps[ME],rk=R.ranks(s)[ME],lim=R.serveCap(p);
@@ -2035,7 +2047,7 @@ const blocked=()=>!!(view==='game'&&s&&(s.phase==='auction'&&evSeen!==s.round&&s
 function sSetup(){
   const groups=R.NATIONS.map(n=>'<section class="natg"><h2 class="nath">'+flag(n)+'<b>'+esc(L('nat.'+n+'.name'))+'</b><small>'+esc(L('nat.'+n+'.perk'))+'</small></h2><div class="firms">'+
     R.FIRMS.map((f,i)=>i).filter(i=>natOf(i)===n).map(i=>{const f=R.FIRMS[i];return '<button class="firm" data-act="firm" data-f="'+i+'" aria-pressed="'+(pick.firm===i)+'" style="--c:'+color(i)+'">'+logo(i)+
-      '<b>'+esc(fname(i))+'</b><small>'+esc(L('firm.'+f.id+'.sub'))+'</small><p>'+ic('plus')+esc(L('firm.'+f.id+'.perk'))+'</p></button>'}).join('')+'</div></section>').join('');
+      '<b>'+esc(fname(i))+'</b><small>'+esc(fsub(i))+'</small><p>'+ic('plus')+esc(L('firm.'+f.id+'.perk'))+'</p></button>'}).join('')+'</div></section>').join('');
   const opp=[1,2,3].map(n=>'<button class="ib" data-act="opp" data-n="'+n+'" aria-pressed="'+(pick.opp===n)+'" title="'+esc(L('ui.oppN',{n}))+'">'+ic('bot')+'<b>'+n+'</b></button>').join('');
   return '<section class="scene setup"><div class="sethead"><h1 class="title">'+L('ui.title')+' <small>AGI FRONTIER</small></h1>'+
     '<div class="opp" role="group" aria-label="'+esc(L('ui.opp'))+'"><span class="lbl">'+ic('bot')+L('ui.opp')+'</span>'+opp+'</div>'+btn('play',L('ui.start'),'start',{cls:'go'})+gearBtn()+'</div>'+
@@ -2155,7 +2167,7 @@ function pie(shares){
   return '<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="'+esc(seg.map(x=>x.t).join(', '))+'">'+paths+'<circle cx="50" cy="50" r="17" fill="var(--card)"/></svg>';
 }
 function market(shares=s.ps.map(p=>p.share)){
-  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(p.model.name):'—')+'</b>'+capSafe(p.model)+'<span class="pct">'+shares[i]+'%</span></div>').join('');
+  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b>'+capSafe(p.model)+'<span class="pct">'+shares[i]+'%</span></div>').join('');
   return '<div class="market">'+pie(shares)+'<div class="mrows">'+rows+'<div class="mrow rest"><i></i><b>'+L('ui.unserved')+'</b><span class="pct">'+Math.max(0,100-shares.reduce((a,b)=>a+b,0))+'%</span></div></div></div>';
 }
 function offerCard(k,i,held){
@@ -2216,15 +2228,15 @@ function sDeploy(after){
       (rolling?'<div class="delta"><small>…</small></div>':'<div class="delta">'+kv('bolt','','+'+r.gain,'cap',L('ui.cap'))+kv('shield','','+'+r.align,'sf',L('ui.safe'))+'</div><div class="res">'+capSafe(r)+'</div>')+'</div>';
   }).join('');
   const solves=(s.solves||[]).map(x=>'<div class="rv solve" style="--c:'+color(s.ps[x.seat].f)+'">'+ic('atom','big')+'<h3>'+logo(s.ps[x.seat].f)+esc(nm(x.seat))+'</h3><div class="delta"><b>'+esc(pname(x.pid))+'</b>'+kv('crown','AGI','+'+x.agi,'agi')+'</div></div>').join('');
-  const stamps=(s.launches||[]).map(l=>{const p=s.ps[l.seat];return '<div class="stamp '+(l.name?'':'shelved')+'" style="--c:'+color(p.f)+'">'+logo(p.f)+(l.name?'<span class="tag hi">'+ic('rocket')+L('ui.publish')+'</span><b>'+esc(l.name)+'</b>'+capSafe(l):'<span class="tag">'+ic('archive')+L('ui.shelve')+'</span>')+'</div>'}).join('');
+  const stamps=(s.launches||[]).map(l=>{const p=s.ps[l.seat];return '<div class="stamp '+(l.m?'':'shelved')+'" style="--c:'+color(p.f)+'">'+logo(p.f)+(l.m?'<span class="tag hi">'+ic('rocket')+L('ui.publish')+'</span><b>'+esc(mname(l.m))+'</b>'+capSafe(l):'<span class="tag">'+ic('archive')+L('ui.shelve')+'</span>')+'</div>'}).join('');
   let decide='';
   const allShown=rv.n>=s.reveals.length;
   if(!after&&s.phase==='deploy'&&allShown){
     if(s.turn===ME){
       const p=s.ps[ME];
       if(cand==null||!p.shelf.some(m=>m.id===cand))cand=p.shelf.reduce((b,m)=>!b||m.cap>b.cap?m:b,null).id;
-      decide='<div class="decide">'+(p.model?'<div class="cand cur"><span class="tag">'+ic('rocket')+L('ui.live')+'</span><b>'+esc(p.model.name)+'</b><span class="kvs">'+capSafe(p.model)+'</span></div>':'')+
-        p.shelf.map(m=>'<div class="cand" data-act="cand" data-id="'+m.id+'" aria-pressed="'+(cand===m.id)+'" role="button" tabindex="0"><label><span class="tag">'+ic('sign')+'</span><input data-name="'+m.id+'" value="'+esc(names[m.id]??m.name)+'" maxlength="18" aria-label="'+esc(L('ui.modelName'))+'"></label><span class="kvs">'+capSafe(m)+kv('skull','',R.doomFaces(s,m.cap-m.safe),R.doomFaces(s,m.cap-m.safe)?'gapw':'',L('tip.doomFaces',{g:m.cap-m.safe}))+'</span></div>').join('')+
+      decide='<div class="decide">'+(p.model?'<div class="cand cur"><span class="tag">'+ic('rocket')+L('ui.live')+'</span><b>'+esc(mname(p.model))+'</b><span class="kvs">'+capSafe(p.model)+'</span></div>':'')+
+        p.shelf.map(m=>'<div class="cand" data-act="cand" data-id="'+m.id+'" aria-pressed="'+(cand===m.id)+'" role="button" tabindex="0"><label><span class="tag">'+ic('sign')+'</span><input data-name="'+m.id+'" value="'+esc(names[m.id]??mname(m))+'" maxlength="18" aria-label="'+esc(L('ui.modelName'))+'"></label><span class="kvs">'+capSafe(m)+kv('skull','',R.doomFaces(s,m.cap-m.safe),R.doomFaces(s,m.cap-m.safe)?'gapw':'',L('tip.doomFaces',{g:m.cap-m.safe}))+'</span></div>').join('')+
         '<div class="decbtn">'+btn('rocket',L('ui.publish'),'publish',{cls:'go'})+btn('archive',L('ui.shelve'),'shelve')+'</div></div>';
     }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   }
@@ -2278,6 +2290,7 @@ function momentText(m){
   if(p.ev)p.ev=evName(p.ev);
   if(p.pid)p.prob=pname(p.pid);
   if(p.client!=null)p.client=L('client.'+p.client);
+  if(p.m)p.name=mname(p.m);
   return L('moment.'+m.type,p);
 }
 function moments(){
@@ -2312,7 +2325,7 @@ function sReplay(){
 
 // ---------- 推进 ----------
 let lastCash=null;
-function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-CN':'en';document.title=L('ui.title')+' · AGI Frontier';band();stage();dock();bump();schedule();save()}
+function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-Hans':'en';document.title=L('ui.title')+' · AGI Frontier';band();stage();dock();bump();schedule();save()}
 function bump(){
   const c=s&&view==='game'?s.ps[ME].cash:null;
   if(c!=null&&lastCash!=null&&c!==lastCash)document.querySelectorAll('.cashbig').forEach(e=>{
@@ -2356,7 +2369,7 @@ function reset(){sel={team:[],compute:[],data:[]};bench={mode:'train',pid:null};
 function start(){
   const seed=+new URLSearchParams(location.search).get('seed')||(Date.now()%1e9);
   let x=seed;const firms=[pick.firm];
-  while(firms.length<pick.opp+1){x=(Math.imul(x,1103515245)+12345)>>>0;const f=x%12;if(!firms.includes(f))firms.push(f)}
+  while(firms.length<pick.opp+1){x=(Math.imul(x,1103515245)+12345)>>>0;const f=x%R.FIRMS.length;if(!firms.includes(f))firms.push(f)}
   s=R.create(firms,seed,{humans:[ME]});
   view='game';reset();render();
 }

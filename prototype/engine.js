@@ -4,20 +4,22 @@
 (function(){
 'use strict';
 
-// id 对应 i18n 的 firm.<id>.*；k 是规则里引用公司特长的键；prefix 是模型默认名前缀。
+// id 对应 i18n 的 firm.<id>.*（中英名字、特长、模型默认名前缀）；k 是规则里引用公司特长的键。
 const FIRMS=[
-  {id:'inhumane',k:'align',  nat:'us',prefix:'Clod'},
-  {id:'closeai', k:'cash',   nat:'us',prefix:'GPT'},
-  {id:'grot',    k:'compute',nat:'us',prefix:'Rot'},
-  {id:'deeppeek',k:'work',   nat:'cn',prefix:'Peek'},
-  {id:'gemineye',k:'model',  nat:'us',prefix:'Gem'},
-  {id:'mates',   k:'data',   nat:'us',prefix:'Llamb'},
-  {id:'mistrial',k:'safe',   nat:'eu',prefix:'Mistrial'},
-  {id:'perplexed',k:'gain',  nat:'us',prefix:'Perp'},
-  {id:'hugging', k:'ap',     nat:'eu',prefix:'Hug'},
-  {id:'qianya',  k:'users',  nat:'cn',prefix:'Qwack'},
-  {id:'moonshort',k:'eng',   nat:'cn',prefix:'Kimmy'},
-  {id:'nvidea',  k:'infer',  nat:'us',prefix:'Nemo'}
+  {id:'inhumane',k:'align',  nat:'us'},
+  {id:'closeai', k:'cash',   nat:'us'},
+  {id:'grot',    k:'compute',nat:'us'},
+  {id:'deeppeek',k:'work',   nat:'cn'},
+  {id:'gemineye',k:'model',  nat:'us'},
+  {id:'mates',   k:'data',   nat:'us'},
+  {id:'mistrial',k:'safe',   nat:'eu'},
+  {id:'perplexed',k:'gain',  nat:'us'},
+  {id:'hugging', k:'ap',     nat:'eu'},
+  {id:'qianya',  k:'users',  nat:'cn'},
+  {id:'moonshort',k:'eng',   nat:'cn'},
+  {id:'nvidea',  k:'infer',  nat:'us'},
+  {id:'minimess',k:'hand',   nat:'cn'},
+  {id:'glum',    k:'lab',    nat:'cn'}
 ];
 const perk=(p,k)=>FIRMS[p.f].k===k;
 const NATIONS=['us','cn','eu'];
@@ -111,7 +113,7 @@ function create(firms=[1,0,2,3],seed=1,opts={}){
     if(perk(p,'cash'))p.cash+=3;
     if(perk(p,'compute'))p.compute.push(computeCard(s,2));
     if(perk(p,'infer'))p.compute.push(computeCard(s,2));
-    if(perk(p,'model')){p.model={id:s.uid++,name:'Gem 1',cap:1,safe:1};p.ver=1;p.cash+=2}
+    if(perk(p,'model')){p.model={id:s.uid++,name:null,f:p.f,v:1,cap:1,safe:1};p.ver=1;p.cash+=2}
     if(perk(p,'data'))p.data.push({id:s.uid++,q:2});
     draw(s,p,3);
     return p;
@@ -203,11 +205,11 @@ function attackPlan(s,seat,pid,team,computeIds){
   const p=s.ps[seat],pb=PROBLEMS.find(x=>x.id===pid),tal=team.map(talent);
   const comp=computeIds.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean);
   const R=tal.reduce((n,t)=>n+t.res,0),Cm=comp.reduce((n,c)=>n+c.v,0),mc=p.model?p.model.cap:0;
-  const rate=R+Math.floor(Cm/2)+Math.floor(mc/3);
+  const rate=R+Math.floor(Cm/2)+Math.floor(mc/3)+(perk(p,'lab')?3:0);
   const {wages,discount,cost}=teamFee(s,p,tal);
-  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi:0,need:pb?pb.cap:0};
+  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi:0,need:pb?Math.max(0,pb.cap-(perk(p,'lab')?3:0)):0};
   if(!pb||!s.problems.includes(pid))out.why='taken';
-  else if(mc<pb.cap)out.why='model';
+  else if(mc<out.need)out.why='model';
   else if(p.jobs.some(j=>j.kind==='prob'))out.why='busy';
   else if(!teamOk(p,team))out.why='team';
   else if(!computeOk(p,computeIds))out.why='compute';
@@ -320,7 +322,7 @@ function startRound(s){
   s.ev=s.eventDeck.pop();
   moment(s,'event',-1,{ev:s.ev});
   for(const p of s.ps){
-    p.agi0=p.agi;p.agiLog=[];p.spent=[];p.data.push({id:s.uid++,q:1});draw(s,p,2);p.promo=0;p.ap=0;
+    p.agi0=p.agi;p.agiLog=[];p.spent=[];p.data.push({id:s.uid++,q:1});draw(s,p,perk(p,'hand')?3:2);if(perk(p,'hand'))p.cash+=1;p.promo=0;p.ap=0;
     p.cloud=(ev(s,'power')?-2:0)+(perk(p,'infer')?1:0)+(evFor(s,p,'export')?-2:0)+(evFor(s,p,'chips')?2:0);
     if(nat(p,'cn'))p.data.push({id:s.uid++,q:1});
     if(evFor(s,p,'natteam'))p.cash+=4;
@@ -424,7 +426,7 @@ function startDeploy(s){
       if(j.left>0)continue;
       const roll=1+ri(s,6),gain=j.plan.gains[roll-1],align=j.plan.align+j.red;
       const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
-      const m={id:s.uid++,name:FIRMS[p.f].prefix+' '+(p.ver+1+p.shelf.length),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
+      const m={id:s.uid++,name:null,f:p.f,v:p.ver+1+p.shelf.length,cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
       p.shelf.push(m);release(p,j);
       for(const d of j.data||[])if(d.q>1)p.data.push({id:d.id,q:d.q-1});
       s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe});
@@ -459,13 +461,15 @@ function nextDeploy(s){
   s.shareMid=s.ps.map(p=>p.share);
   settle(s);
 }
+// 模型引用：没改名时 name 为空，界面用「公司前缀 + 版本号」按当前语言拼出默认名。
+const mref=m=>({f:m.f,v:m.v,name:m.name});
 // 发布：能力每净增 1 得 C.publish；第一家达到能力 5、10、15…… 再得 C.milestone。
 function publish(s,seat,m){
   const p=s.ps[seat],prev=p.model?p.model.cap:0;
-  if(!s.moments.some(x=>x.type==='first'))moment(s,'first',seat,{name:m.name});
-  p.model={id:m.id,name:m.name,cap:m.cap,safe:m.safe};p.ver++;
+  if(!s.moments.some(x=>x.type==='first'))moment(s,'first',seat,{m:mref(m)});
+  p.model={id:m.id,name:m.name,f:m.f,v:m.v,cap:m.cap,safe:m.safe};p.ver++;
   p.shelf.splice(p.shelf.indexOf(m),1);
-  addAgi(s,p,'deploy',Math.max(0,m.cap-prev)*C.publish,m.name);
+  addAgi(s,p,'deploy',Math.max(0,m.cap-prev)*C.publish,mref(m));
   for(let t=5;t<=m.cap;t+=5)if(!s.milestones.includes(t)){s.milestones.push(t);addAgi(s,p,'milestone',C.milestone,t)}
 }
 // 合同与融资目标结算：达标即兑现并移除；到截止轮仍未达标就执行罚则。返回本轮结果列表。
@@ -649,8 +653,8 @@ function apply(s,a){
     for(const [id,name] of Object.entries(a.names||{})){
       const m=p.shelf.find(m=>m.id===+id),clean=String(name||'').trim().slice(0,18);if(m&&clean)m.name=clean;
     }
-    if(a.pick!=null){const m=p.shelf.find(m=>m.id===a.pick);if(!m)throw Error('no such model');publish(s,seat,m);s.launches.push({seat,name:m.name,cap:m.cap,safe:m.safe})}
-    else s.launches.push({seat,name:null});
+    if(a.pick!=null){const m=p.shelf.find(m=>m.id===a.pick);if(!m)throw Error('no such model');publish(s,seat,m);s.launches.push({seat,m:mref(m),cap:m.cap,safe:m.safe})}
+    else s.launches.push({seat,m:null});
     // 候选架最多留 3 个能力最高的模型。
     p.shelf.sort((x,y)=>y.cap-x.cap);p.shelf.length=Math.min(p.shelf.length,3);
     nextDeploy(s);return s;

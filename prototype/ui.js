@@ -13,7 +13,8 @@ const BRANDS=[
  ['#374aba','M2 8l5-5 5 5-5 12z M12 8l5-5 5 5-5 12z'],['#963661','M2 18L6 5l6 7 6-7 4 13h-5l-1-5-4 5-4-5-1 5z'],
  ['#976800','M2 5h20l-4 4H2z M5 11h13l-4 4H5z M8 17h7l-4 4H8z'],['#26717d','M2 4h9v4H6v4H2z M13 4h9v8h-4V8h-5z M4 15h7v7H7v-3H4z M14 14h7v4h-3v4h-4z'],
  ['#ad426f','M2 3h7v4H6v6l6 4 6-4V7h-3V3h7v13l-10 7L2 16z'],['#977117','M2 12h8V8a5 5 0 0 1 10 0h3l-3 4v2q-1 7-10 7-7 0-8-9z M15 7h2v2h-2z'],
- ['#76598a','M17 2a10 10 0 1 0 5 16A10 10 0 0 1 17 2z M16 9l5-4-1 6z'],['#427635','M2 2h13v4H6v13H2z M8 8h13v13H8z M12 12v5h5v-5z']
+ ['#76598a','M17 2a10 10 0 1 0 5 16A10 10 0 0 1 17 2z M16 9l5-4-1 6z'],['#427635','M2 2h13v4H6v13H2z M8 8h13v13H8z M12 12v5h5v-5z'],
+ ['#b0303a','M3 3h8l-2 7H3z M13 3h8v6l-7 2z M3 13h6l2 8H3z M12 14l9-2v9h-7z'],['#3a5a7a','M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z M12 6a6 6 0 1 1 0 12a6 6 0 1 1 0-12z M8 16q4-5 8 0v2q-4-4-8 0z']
 ];
 const PHASE=['gavel','ops','rocket','ledger'];
 const KIND={talent:'user',compute:'chip',data:'db'};
@@ -33,6 +34,10 @@ const color=f=>BRANDS[f][0];
 const logo=f=>'<svg class="logo" viewBox="0 0 24 24" aria-hidden="true" style="--c:'+color(f)+'"><path fill-rule="evenodd" d="'+BRANDS[f][1]+'"/></svg>';
 const fname=f=>L('firm.'+R.FIRMS[f].id+'.name');
 const nm=i=>fname(s.ps[i].f);
+// 副标题：另一种语言的名字（主名是中文名时给英文名，反之给中文名）。
+const fsub=f=>{const id=R.FIRMS[f].id,cn=L('firm.'+id+'.cn');return fname(f)===cn?L('firm.'+id+'.en'):cn};
+// 模型名：玩家改过名就用改的名字，否则按当前语言拼「公司前缀 + 版本号」。
+const mname=m=>m.name||L('firm.'+R.FIRMS[m.f].id+'.pre')+' '+m.v;
 const natOf=f=>R.FIRMS[f].nat;
 const tname=id=>id===-1?L('talent.res.name'):id>=100?L('talent.gen'+((id-100)%3)+'.name',{n:id-99}):L('talent.'+id+'.name');
 const trole=id=>id===-1?L('talent.res.role'):id>=100?L('talent.gen'+((id-100)%3)+'.role'):L('talent.'+id+'.role');
@@ -90,7 +95,7 @@ const penText=p=>L('pen.'+p.k,{n:p.n});
 const left=c=>c.due-s.round+1;
 // AGI 账目一条：来源 + 数值，结算榜与回看共用。
 function agiLabel(x){
-  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('card.'+x.a+'.name'):x.a;
+  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('card.'+x.a+'.name'):x.src==='deploy'?mname(x.a):x.a;
   return L('agi.'+x.src,{a});
 }
 const agiChip=x=>'<span class="ach '+(x.n<0?'neg':'')+'" title="'+esc(agiLabel(x))+'">'+esc(agiLabel(x))+'<b>'+(x.n>0?'+':'−')+Math.abs(x.n)+'</b></span>';
@@ -125,7 +130,7 @@ function obligations(p){
     ic(c.src==='fin'?'coin':'sign')+ic(REQ_IC[c.req.k])+'<b>'+c.req.n+'</b><i>'+ic('clock')+left(c)+'</i></span>').join('');
 }
 function modelCard(m,f,cls=''){
-  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(m.name):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
+  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(mname(m)):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
 }
 function me(){
   const p=s.ps[ME],rk=R.ranks(s)[ME],lim=R.serveCap(p);
@@ -203,7 +208,7 @@ const blocked=()=>!!(view==='game'&&s&&(s.phase==='auction'&&evSeen!==s.round&&s
 function sSetup(){
   const groups=R.NATIONS.map(n=>'<section class="natg"><h2 class="nath">'+flag(n)+'<b>'+esc(L('nat.'+n+'.name'))+'</b><small>'+esc(L('nat.'+n+'.perk'))+'</small></h2><div class="firms">'+
     R.FIRMS.map((f,i)=>i).filter(i=>natOf(i)===n).map(i=>{const f=R.FIRMS[i];return '<button class="firm" data-act="firm" data-f="'+i+'" aria-pressed="'+(pick.firm===i)+'" style="--c:'+color(i)+'">'+logo(i)+
-      '<b>'+esc(fname(i))+'</b><small>'+esc(L('firm.'+f.id+'.sub'))+'</small><p>'+ic('plus')+esc(L('firm.'+f.id+'.perk'))+'</p></button>'}).join('')+'</div></section>').join('');
+      '<b>'+esc(fname(i))+'</b><small>'+esc(fsub(i))+'</small><p>'+ic('plus')+esc(L('firm.'+f.id+'.perk'))+'</p></button>'}).join('')+'</div></section>').join('');
   const opp=[1,2,3].map(n=>'<button class="ib" data-act="opp" data-n="'+n+'" aria-pressed="'+(pick.opp===n)+'" title="'+esc(L('ui.oppN',{n}))+'">'+ic('bot')+'<b>'+n+'</b></button>').join('');
   return '<section class="scene setup"><div class="sethead"><h1 class="title">'+L('ui.title')+' <small>AGI FRONTIER</small></h1>'+
     '<div class="opp" role="group" aria-label="'+esc(L('ui.opp'))+'"><span class="lbl">'+ic('bot')+L('ui.opp')+'</span>'+opp+'</div>'+btn('play',L('ui.start'),'start',{cls:'go'})+gearBtn()+'</div>'+
@@ -323,7 +328,7 @@ function pie(shares){
   return '<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="'+esc(seg.map(x=>x.t).join(', '))+'">'+paths+'<circle cx="50" cy="50" r="17" fill="var(--card)"/></svg>';
 }
 function market(shares=s.ps.map(p=>p.share)){
-  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(p.model.name):'—')+'</b>'+capSafe(p.model)+'<span class="pct">'+shares[i]+'%</span></div>').join('');
+  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b>'+capSafe(p.model)+'<span class="pct">'+shares[i]+'%</span></div>').join('');
   return '<div class="market">'+pie(shares)+'<div class="mrows">'+rows+'<div class="mrow rest"><i></i><b>'+L('ui.unserved')+'</b><span class="pct">'+Math.max(0,100-shares.reduce((a,b)=>a+b,0))+'%</span></div></div></div>';
 }
 function offerCard(k,i,held){
@@ -384,15 +389,15 @@ function sDeploy(after){
       (rolling?'<div class="delta"><small>…</small></div>':'<div class="delta">'+kv('bolt','','+'+r.gain,'cap',L('ui.cap'))+kv('shield','','+'+r.align,'sf',L('ui.safe'))+'</div><div class="res">'+capSafe(r)+'</div>')+'</div>';
   }).join('');
   const solves=(s.solves||[]).map(x=>'<div class="rv solve" style="--c:'+color(s.ps[x.seat].f)+'">'+ic('atom','big')+'<h3>'+logo(s.ps[x.seat].f)+esc(nm(x.seat))+'</h3><div class="delta"><b>'+esc(pname(x.pid))+'</b>'+kv('crown','AGI','+'+x.agi,'agi')+'</div></div>').join('');
-  const stamps=(s.launches||[]).map(l=>{const p=s.ps[l.seat];return '<div class="stamp '+(l.name?'':'shelved')+'" style="--c:'+color(p.f)+'">'+logo(p.f)+(l.name?'<span class="tag hi">'+ic('rocket')+L('ui.publish')+'</span><b>'+esc(l.name)+'</b>'+capSafe(l):'<span class="tag">'+ic('archive')+L('ui.shelve')+'</span>')+'</div>'}).join('');
+  const stamps=(s.launches||[]).map(l=>{const p=s.ps[l.seat];return '<div class="stamp '+(l.m?'':'shelved')+'" style="--c:'+color(p.f)+'">'+logo(p.f)+(l.m?'<span class="tag hi">'+ic('rocket')+L('ui.publish')+'</span><b>'+esc(mname(l.m))+'</b>'+capSafe(l):'<span class="tag">'+ic('archive')+L('ui.shelve')+'</span>')+'</div>'}).join('');
   let decide='';
   const allShown=rv.n>=s.reveals.length;
   if(!after&&s.phase==='deploy'&&allShown){
     if(s.turn===ME){
       const p=s.ps[ME];
       if(cand==null||!p.shelf.some(m=>m.id===cand))cand=p.shelf.reduce((b,m)=>!b||m.cap>b.cap?m:b,null).id;
-      decide='<div class="decide">'+(p.model?'<div class="cand cur"><span class="tag">'+ic('rocket')+L('ui.live')+'</span><b>'+esc(p.model.name)+'</b><span class="kvs">'+capSafe(p.model)+'</span></div>':'')+
-        p.shelf.map(m=>'<div class="cand" data-act="cand" data-id="'+m.id+'" aria-pressed="'+(cand===m.id)+'" role="button" tabindex="0"><label><span class="tag">'+ic('sign')+'</span><input data-name="'+m.id+'" value="'+esc(names[m.id]??m.name)+'" maxlength="18" aria-label="'+esc(L('ui.modelName'))+'"></label><span class="kvs">'+capSafe(m)+kv('skull','',R.doomFaces(s,m.cap-m.safe),R.doomFaces(s,m.cap-m.safe)?'gapw':'',L('tip.doomFaces',{g:m.cap-m.safe}))+'</span></div>').join('')+
+      decide='<div class="decide">'+(p.model?'<div class="cand cur"><span class="tag">'+ic('rocket')+L('ui.live')+'</span><b>'+esc(mname(p.model))+'</b><span class="kvs">'+capSafe(p.model)+'</span></div>':'')+
+        p.shelf.map(m=>'<div class="cand" data-act="cand" data-id="'+m.id+'" aria-pressed="'+(cand===m.id)+'" role="button" tabindex="0"><label><span class="tag">'+ic('sign')+'</span><input data-name="'+m.id+'" value="'+esc(names[m.id]??mname(m))+'" maxlength="18" aria-label="'+esc(L('ui.modelName'))+'"></label><span class="kvs">'+capSafe(m)+kv('skull','',R.doomFaces(s,m.cap-m.safe),R.doomFaces(s,m.cap-m.safe)?'gapw':'',L('tip.doomFaces',{g:m.cap-m.safe}))+'</span></div>').join('')+
         '<div class="decbtn">'+btn('rocket',L('ui.publish'),'publish',{cls:'go'})+btn('archive',L('ui.shelve'),'shelve')+'</div></div>';
     }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   }
@@ -446,6 +451,7 @@ function momentText(m){
   if(p.ev)p.ev=evName(p.ev);
   if(p.pid)p.prob=pname(p.pid);
   if(p.client!=null)p.client=L('client.'+p.client);
+  if(p.m)p.name=mname(p.m);
   return L('moment.'+m.type,p);
 }
 function moments(){
@@ -480,7 +486,7 @@ function sReplay(){
 
 // ---------- 推进 ----------
 let lastCash=null;
-function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-CN':'en';document.title=L('ui.title')+' · AGI Frontier';band();stage();dock();bump();schedule();save()}
+function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-Hans':'en';document.title=L('ui.title')+' · AGI Frontier';band();stage();dock();bump();schedule();save()}
 function bump(){
   const c=s&&view==='game'?s.ps[ME].cash:null;
   if(c!=null&&lastCash!=null&&c!==lastCash)document.querySelectorAll('.cashbig').forEach(e=>{
@@ -524,7 +530,7 @@ function reset(){sel={team:[],compute:[],data:[]};bench={mode:'train',pid:null};
 function start(){
   const seed=+new URLSearchParams(location.search).get('seed')||(Date.now()%1e9);
   let x=seed;const firms=[pick.firm];
-  while(firms.length<pick.opp+1){x=(Math.imul(x,1103515245)+12345)>>>0;const f=x%12;if(!firms.includes(f))firms.push(f)}
+  while(firms.length<pick.opp+1){x=(Math.imul(x,1103515245)+12345)>>>0;const f=x%R.FIRMS.length;if(!firms.includes(f))firms.push(f)}
   s=R.create(firms,seed,{humans:[ME]});
   view='game';reset();render();
 }

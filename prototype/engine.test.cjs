@@ -360,7 +360,7 @@ test('出牌记录 fx：谁的什么数值从多少变成多少（含对手被�
 
 test('文字表：引擎会输出的每个 id 都有中文和英文；界面里写死的 id 也都在表里', ()=>{
   const keys=[];
-  R.FIRMS.forEach(f=>keys.push(...['name','sub','perk'].map(k=>'firm.'+f.id+'.'+k)));
+  R.FIRMS.forEach(f=>keys.push(...['name','en','cn','pre','perk'].map(k=>'firm.'+f.id+'.'+k)));
   R.NATIONS.forEach(n=>keys.push('nat.'+n+'.name','nat.'+n+'.perk'));
   R.TALENTS.forEach((_,i)=>keys.push('talent.'+i+'.name','talent.'+i+'.role'));
   R.ROUND_EVENTS.forEach(e=>keys.push(...['name','effect','text'].map(k=>'ev.'+e+'.'+k)));
@@ -383,4 +383,18 @@ test('文字表：引擎会输出的每个 id 都有中文和英文；界面里�
   for(const m of ui.matchAll(/L\('([a-zA-Z0-9_.]+)'[,)]/g))keys.push(m[1]);
   const missing=[...new Set(keys)].filter(k=>!I.T[k]||I.T[k].length!==2||I.T[k].some(x=>!x));
   assert.deepEqual(missing,[]);
+});
+
+test('稀碎科技每轮多抽 1 张、资金 +1；智不谱攻关进度 +3、门槛 −3；默认模型名不写死前缀', ()=>{
+  const mm=R.FIRMS.findIndex(f=>f.id==='minimess'),gl=R.FIRMS.findIndex(f=>f.id==='glum');
+  const s=R.create([mm,0],2,{humans:[0,1]});
+  assert.equal(s.ps[0].hand.length-s.ps[1].hand.length,1);assert.equal(s.ps[0].cash-R.create([gl,0],2,{humans:[0,1]}).ps[0].cash,1,'同为东方，只差特长');
+  const t=R.create([gl,0],2,{humans:[0,1]});
+  [0,1].forEach(i=>{t.ps[i].model={id:900+i,name:null,f:t.ps[i].f,v:1,cap:9,safe:9}});
+  const pid=t.problems[0],a=R.attackPlan(t,0,pid,[],[]),b=R.attackPlan(t,1,pid,[],[]);
+  assert.equal(a.rate-b.rate,3);assert.equal(b.need-a.need,Math.min(3,b.need));
+  const g=R.FIRMS.findIndex(f=>f.id==='gemineye'),u=R.create([g,0],2,{humans:[0,1]});
+  assert.equal(u.ps[0].model.name,null);assert.equal(u.ps[0].model.v,1);
+  ['zh','en'].forEach(l=>R.FIRMS.forEach(f=>assert.ok(I.t(l,'firm.'+f.id+'.pre'))));
+  assert.equal(I.t('zh','firm.qianya.pre'),'千鸭');
 });
