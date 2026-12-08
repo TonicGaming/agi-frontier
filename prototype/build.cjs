@@ -10,7 +10,7 @@ let page = read('page.tpl', 'utf8');
 for (const [marker, file] of Object.entries({STYLE: 'style.css', I18N: 'i18n.js', ENGINE: 'engine.js', UI: 'ui.js'})) {
   page = page.replace('/*' + marker + '*/', () => read(file, 'utf8'));
 }
-for (const [marker, file] of Object.entries({portraits: 'assets/talent-comics.jpg', portraits2: 'assets/talent-comics-2.jpg'})) {
+for (const [marker, file] of Object.entries({portraits: 'assets/talent-comics.jpg', portraits2: 'assets/talent-comics-2.jpg', portraits3: 'assets/talent-comics-3.jpg', portraits4: 'assets/talent-comics-4.jpg'})) {
   page = page.replace('@' + marker + '@', () => 'data:image/jpeg;base64,' + read(file, 'base64'));
 }
 // 字体：assets/fonts 里的 woff2 子集内联成 data URI（单文件，不发外部请求）。

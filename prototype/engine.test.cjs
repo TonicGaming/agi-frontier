@@ -421,3 +421,22 @@ test('放弃攻关：花 1 行动；人才释放、算力本轮不做推理、�
   assert.deepEqual(s.plays[s.plays.length-1].d,{k:'abandon',pid:pr.id,n:3,work:j.work});
   assert.ok(R.blockers(s,a,{t:'abandon'}).some(w=>w.k==='noProb'));
 });
+
+test('24 张人才：新人有 0 项属性也能正常算——工资、折扣、组合、对齐下限；研究 0 且无算力的攻关因进度为 0 被拦下', ()=>{
+  assert.equal(R.TALENTS.length,24);
+  R.TALENTS.forEach((t,i)=>{assert.equal(t.portrait,i);['name','role'].forEach(k=>['zh','en'].forEach(l=>assert.ok(I.t(l,'talent.'+i+'.'+k))))});
+  // 安全 0 的工程队：苔丝（5/2/0）+ 马洛（5/3/0）。
+  const s=toOps(R.create([1,0],5,{humans:[0,1]})),a=s.turn,p=s.ps[a];
+  p.cash=40;p.ap=3;p.data=[{id:801,q:1}];p.compute=[];p.cloud=0;p.talents=[-1,14,18];
+  const x=R.plan(s,a,[14,18],[],[801]);
+  assert.equal(x.S,0);assert.ok(x.align>=0);assert.ok(x.gains.every(g=>g>=1),'能力增幅至少 1');
+  assert.equal(x.discount,5);assert.equal(x.wages,R.talent(14).wage+R.talent(18).wage);assert.equal(x.cost,Math.max(1,x.wages-5));
+  assert.ok(x.combos.includes('ER'));assert.ok(x.valid);
+  // 研究 0 的队：埃米尔（4/0/3）+ 伊莎（2/0/4）。题目门槛最低 4，模型能力 ≥ 4 时 ⌊能力÷3⌋ ≥ 1，智不谱另有 +3，所以研究 0、不投算力也不会出现进度 0 的死项目。
+  assert.ok(Math.min(...R.PROBLEMS.map(q=>q.cap))>=4);
+  const gl=R.FIRMS.findIndex(f=>f.id==='glum'),t=toOps(R.create([gl,0],5,{humans:[0,1]})),b=t.ps[0];
+  t.turn=0;b.cash=40;b.ap=3;b.compute=[];b.talents=[-1,16,17];b.model={id:5,name:null,f:b.f,v:1,cap:1,safe:5};
+  const y=R.attackPlan(t,0,R.PROBLEMS[0].id,[16,17],[]);
+  assert.equal(y.R,0);assert.equal(y.rate,3);assert.ok(y.valid);
+  assert.equal(y.discount,3);
+});

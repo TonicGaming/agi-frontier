@@ -60,7 +60,7 @@ function face(id){
   const t=R.talent(id);
   if(t.portrait<0)return '<span class="pt gen">'+ic('user')+'</span>';
   const i=t.portrait;
-  return '<span class="pt" style="background-image:var(--p'+(i>=6?2:1)+');background-position:'+(i%3)*50+'% '+((i%6)>=3?100:0)+'%"></span>';
+  return '<span class="pt" style="background-image:var(--p'+(Math.floor(i/6)+1)+');background-position:'+(i%3)*50+'% '+((i%6)>=3?100:0)+'%"></span>';
 }
 const SK=[['eng','eng'],['res','res'],['shield','safe']];
 function stats(t,full){
