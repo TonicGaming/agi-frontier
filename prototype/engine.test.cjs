@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const R=require('./engine.js');
+const I=require('./i18n.js');
 
 // 全员放弃拍卖，直接进入操作阶段；去掉轮初事件，让数值可预期。
 function toOps(s){s.ev=null;while(s.phase==='auction')R.apply(s,{t:'pass'});return s}
@@ -61,12 +62,12 @@ test('数据叠加：有效星级 = ⌊√Σ星级²⌋，质量比数量重要'
   assert.equal(R.plan(s,s.turn,[-1],[],[801,802]).q,4);
 });
 
-test('抽牌牌：猎头名单抽 2 张；每张牌写明费用、条件、效果、时机', ()=>{
+test('抽牌牌：猎头名单抽 2 张；每张牌有费用，名字、条件、效果、时机在文字表里中英齐全', ()=>{
   const s=toOps(R.create([1,0],3,{humans:[0,1]}));
   const p=s.ps[s.turn];p.hand=['hunt'];
   R.apply(s,{t:'card',card:'hunt'});
   assert.equal(p.hand.length,2);
-  for(const c of Object.values(R.CARDS))for(const k of ['name','cost','need','effect','when'])assert.notEqual(c[k],undefined);
+  for(const [id,c] of Object.entries(R.CARDS)){assert.equal(typeof c.cost,'number');for(const k of ['name','need','effect','when'])assert.ok(I.has('card.'+id+'.'+k),id+'.'+k)}
 });
 
 test('玩家可以给模型起名，发布后按能力增量得 AGI', ()=>{
@@ -154,19 +155,19 @@ test('数据投毒：目标星级最高的数据 −1★，1★ 直接作废，�
 
 test('普通事件当轮生效：融资寒冬收入 −2；电力短缺推理容量 −2', ()=>{
   const s=lastDeploy(R.create([1,0],5,{humans:[0,1]}),0);
-  s.ev=R.ROUND_EVENTS.find(e=>e.id==='winter');
+  s.ev='winter';
   R.apply(s,{t:'deploy',pick:null});
   assert.ok(s.report.rows.every(r=>r.income===Math.max(0,R.C.income+Math.floor(r.served/5)-2+1)));
   assert.ok(R.ROUND_EVENTS.length>=10);
-  for(let seed=1;seed<60;seed++){const t=R.create([1,0],seed);if(t.ev.id==='power'){assert.equal(t.ps[0].cloud,-2);return}}
+  for(let seed=1;seed<60;seed++){const t=R.create([1,0],seed);if(t.ev==='power'){assert.equal(t.ps[0].cloud,-2);return}}
   assert.fail('没抽到电力短缺');
 });
 
-test('灭世骰面：2 人局提前 1 级，最多 8 面；灭世优先于胜利', ()=>{
+test('灭世骰面：4 人局推后 2 级，最多 8 面；灭世优先于胜利', ()=>{
   const two=R.create([1,0],1),four=R.create([1,0,2,3],1);two.ev=four.ev=null;
   const f=R.C.doomFrom;
-  assert.deepEqual([f-2,f-1,f,20].map(g=>R.doomFaces(two,g)),[0,1,2,8]);
-  assert.deepEqual([f-1,f,f+1,20].map(g=>R.doomFaces(four,g)),[0,1,2,8]);
+  assert.deepEqual([f-1,f,f+1,20].map(g=>R.doomFaces(two,g)),[0,1,2,8]);
+  assert.deepEqual([f+1,f+2,f+3,20].map(g=>R.doomFaces(four,g)),[0,1,2,8]);
   const s=lastDeploy(R.create([1,0],1,{humans:[0,1]}),0);
   s.ps[0].agi=150;s.ps[0].model={id:1,name:'x',cap:30,safe:0};
   for(let r=1;;r++){const x=(Math.imul(r,1664525)+1013904223)>>>0;if(Math.floor(x/4294967296*20)===0){s.rng=r;break}}
@@ -182,13 +183,15 @@ test('同一种子同一行动序列可确定性重放，电脑对局都能结�
   assert.ok(a.moments.length>0);
 });
 
-test('不能执行的原因：缺人才、缺数据、资金差、不是你的回合', ()=>{
+test('不能执行的原因（id + 参数）：缺人才、缺数据、资金差、不是你的回合；不能打的牌可以变卖', ()=>{
   const s=toOps(R.create([1,0],5,{humans:[0,1]}));
   const seat=s.turn,p=s.ps[seat];p.cash=0;
-  assert.deepEqual(R.blockers(s,seat,{t:'train',team:[],compute:[],data:[]}),['缺人才','缺数据']);
+  assert.deepEqual(R.blockers(s,seat,{t:'train',team:[],compute:[],data:[]}),[{k:'noTeam'},{k:'noData'}]);
   const x=R.plan(s,seat,[-1],[],[p.data[0].id]);
-  assert.deepEqual(R.blockers(s,seat,{t:'train',team:[-1],compute:[],data:[p.data[0].id]}),['资金差 ₡'+x.cost]);
-  assert.ok(R.blockers(s,1-seat,{t:'end'}).includes('不是你的回合'));
+  assert.deepEqual(R.blockers(s,seat,{t:'train',team:[-1],compute:[],data:[p.data[0].id]}),[{k:'cash',n:x.cost}]);
+  assert.ok(R.blockers(s,1-seat,{t:'end'}).some(w=>w.k==='turn'));
+  // 不能打的牌照样能变卖
+  p.hand=['align'];assert.equal(R.canPlay(s,seat,'align'),false);assert.deepEqual(R.blockers(s,seat,{t:'sell',card:'align'}),[]);
   p.cash=20;assert.deepEqual(R.blockers(s,seat,{t:'train',team:[-1],compute:[],data:[p.data[0].id]}),[]);
 });
 
@@ -222,7 +225,7 @@ test('国家：星条收入 +1；东方每轮多一份 1★ 数据；合规训�
   const p=s.ps[2],q=s.ps[0];p.cash=q.cash=30;p.data=[{id:1,q:2}];q.data=[{id:2,q:2}];p.talents=q.talents=[-1];
   const a=R.plan(s,2,[-1],[],[1]),b=R.plan(s,0,[-1],[],[2]);
   assert.equal(a.align-b.align,1);
-  for(let seed=1;seed<200;seed++){const t=R.create([us,cn],seed);if(t.ev.id==='export'){assert.equal(t.ps[1].cloud,-2);assert.equal(t.ps[0].cloud,0);return}}
+  for(let seed=1;seed<200;seed++){const t=R.create([us,cn],seed);if(t.ev==='export'){assert.equal(t.ps[1].cloud,-2);assert.equal(t.ps[0].cloud,0);return}}
   assert.fail('没抽到出口管制');
 });
 
@@ -236,4 +239,148 @@ test('本轮完工项目的算力牌当轮不计入推理，下一轮才回到�
   assert.equal(R.capacity(p),2+p.cloud);
   while(s.phase!=='auction')R.apply(s,R.bot(s));
   assert.equal(R.capacity(p),15+p.cloud);
+});
+
+// ---------- 第四轮新规则 ----------
+test('拍卖：每类固定两件（2 人局也一样）；人才流动 / 产能过剩 / 开源浪潮给对应类别多加一件，涨价事件改起拍价', ()=>{
+  const count=s=>['talent','compute','data'].map(k=>s.lots.filter(l=>l.kind===k).length);
+  for(const n of [2,3,4]){const s=R.create([0,1,2,3].slice(0,n),7);s.ev=null;if(!['poach','glut','open'].includes(R.create([0,1,2,3].slice(0,n),7).ev))assert.deepEqual(count(s),[2,2,2])}
+  const find=id=>{for(let seed=1;seed<400;seed++){const s=R.create([0,1],seed);if(s.ev===id)return s}assert.fail(id)};
+  assert.deepEqual(count(find('poach')),[3,2,2]);
+  assert.deepEqual(count(find('glut')),[2,3,2]);
+  assert.deepEqual(count(find('open')),[2,2,3]);
+  const e=find('embargo');assert.ok(e.lots.filter(l=>l.kind==='compute').every(l=>l.cost===Math.max(1,l.card.v+2)));
+  const w=find('talentwar');assert.ok(w.lots.filter(l=>l.kind==='talent').every(l=>l.cost===R.talent(l.id).cost+2));
+});
+
+test('融资牌：A 轮立即 +6 资金并背上 3 轮内市占 +8 的目标；到期未达标 AGI −5，达标则无罚', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const seat=s.turn,p=s.ps[seat];p.hand=['seriesA','seriesA'];p.cash=0;p.agi=20;p.share=4;
+  R.apply(s,{t:'card',card:'seriesA'});
+  assert.equal(p.cash,6);
+  const ob=p.contracts.find(c=>c.src==='fin');
+  assert.deepEqual(ob.req,{k:'share',n:12});assert.equal(ob.due,s.round+2);
+  assert.equal(R.canPlay(s,seat,'seriesA'),false,'同一张融资目标未完成前不能再打');
+  // 跑到截止轮：市占不涨，结算时扣 AGI 并记账
+  while(!(s.phase==='settle'&&s.round===ob.due)){if(s.phase==='ops'){s.ps.forEach(q=>q.hand=[]);s.ps.forEach(q=>q.share=Math.min(q.share,4))}R.apply(s,s.phase==='ops'?{t:'end'}:R.bot(s))}
+  const row=s.report.rows[seat];
+  assert.ok(row.contracts.some(c=>c.src==='fin'&&!c.ok));
+  assert.ok(row.items.some(x=>x.src==='finPen'&&x.n===-5));
+  assert.equal(p.contracts.length,0);
+  // 达标
+  const t=toOps(R.create([1,0],5,{humans:[0,1]}));const q=t.ps[t.turn];q.hand=['seriesB'];q.model={id:1,name:'x',cap:3,safe:3};
+  R.apply(t,{t:'card',card:'seriesB'});q.model.cap=7;
+  lastDeploy(t,t.turn);R.apply(t,{t:'deploy',pick:null});
+  assert.ok(t.report.rows[t.ps.indexOf(q)].contracts.some(c=>c.src==='fin'&&c.ok));
+});
+
+test('合同：要求 + 奖励 + 条款（截止、罚则、独家 / 预付）；最多持有 2 份，独家合同排他；达标兑现，到期未达标受罚', ()=>{
+  const s=toOps(R.create([1,0],11,{humans:[0,1]}));
+  const seat=s.turn,p=s.ps[seat];
+  assert.equal(s.offers.length,3);
+  for(const o of s.offers){assert.ok(['cap','safe','share','stars','team'].includes(o.req.k));assert.ok(['cash','income','agi','share'].includes(o.rew.k));assert.ok(o.pen&&o.term>=2)}
+  // 种类要够多：跑 60 轮的报价看覆盖面
+  const seen={req:new Set(),rew:new Set(),cl:new Set()};
+  for(let seed=1;seed<40;seed++){const t=R.create([1,0],seed);for(const o of t.offers){seen.req.add(o.req.k);seen.rew.add(o.rew.k);seen.cl.add(o.excl?'excl':o.adv?'adv':'none')}}
+  assert.equal(seen.req.size,5);assert.equal(seen.rew.size,4);assert.equal(seen.cl.size,3);
+  s.offers=[{id:'a',client:0,req:{k:'team',n:1},rew:{k:'agi',n:4},term:2,pen:{k:'agi',n:3},excl:false,adv:0},
+            {id:'b',client:1,req:{k:'cap',n:99},rew:{k:'cash',n:5},term:2,pen:{k:'cash',n:4},excl:false,adv:3},
+            {id:'c',client:2,req:{k:'cap',n:99},rew:{k:'cash',n:5},term:2,pen:{k:'cash',n:4},excl:true,adv:0}];
+  p.ap=5;p.cash=10;
+  assert.deepEqual(R.blockers(s,seat,{t:'contract',i:2}),[]);
+  R.apply(s,{t:'contract',i:0});s.turn=seat;
+  assert.ok(R.blockers(s,seat,{t:'contract',i:2}).some(w=>w.k==='excl'),'已持有合同时不能签独家');
+  R.apply(s,{t:'contract',i:1});
+  assert.equal(p.cash,13,'预付款');
+  s.offers[2]={...s.offers[2],excl:false};
+  assert.ok(R.blockers(s,seat,{t:'contract',i:2}).some(w=>w.k==='holdMax'));
+  lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+  const row=s.report.rows[seat];
+  assert.ok(row.items.some(x=>x.src==='contract'&&x.n===4),'人才 ≥1 当轮兑现');
+  assert.equal(p.contracts.length,1);
+  // 到期未达标：资金罚则
+  const due=p.contracts[0].due;
+  while(!(s.phase==='settle'&&s.round===due)){if(s.phase==='ops')s.ps.forEach(q=>q.hand=[]);R.apply(s,s.phase==='ops'?{t:'end'}:R.bot(s))}
+  assert.ok(s.report.rows[seat].contracts.some(c=>c.id==='b'&&!c.ok&&c.pen.k==='cash'));
+});
+
+test('合同奖励：持续收入 = 每轮 +2，共 3 轮', ()=>{
+  const s=lastDeploy(R.create([1,0],5,{humans:[0,1]}),0);
+  const p=s.ps[0];p.contracts=[{id:'x',src:'offer',client:3,req:{k:'team',n:1},rew:{k:'income',n:2},due:9,pen:{k:'agi',n:2},excl:false,adv:0}];
+  R.apply(s,{t:'deploy',pick:null});
+  assert.deepEqual(p.annuity,[{n:2,left:3}]);
+  const base=s.report.rows[0].income;
+  R.apply(s,{t:'next'});lastDeploy(s,0);R.apply(s,{t:'deploy',pick:null});
+  assert.equal(s.report.rows[0].income-base,2);
+});
+
+test('难题：需要已部署模型能力达标；团队与算力锁在攻关里（不能训练、不能推理）；进度累积，先攻克者独得 AGI，对手攻关被放回', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const a=s.turn,b=1-a,pa=s.ps[a],pb=s.ps[b];
+  const pr=R.PROBLEMS[0];
+  for(const p of [pa,pb]){p.cash=40;p.ap=5;p.talents=[-1,0];p.compute=[card(p===pa?501:601,6),card(p===pa?502:602,2)];p.cloud=0}
+  assert.ok(R.blockers(s,a,{t:'attack',pid:pr.id,team:[0],compute:[501]}).some(w=>w.k==='modelCap'));
+  pa.model={id:1,name:'a',cap:pr.cap+2,safe:5};pb.model={id:2,name:'b',cap:pr.cap,safe:5};
+  const x=R.attackPlan(s,a,pr.id,[0],[501]);
+  assert.ok(x.valid);assert.equal(x.rate,R.talent(0).res+3+Math.floor(pa.model.cap/3));
+  R.apply(s,{t:'attack',pid:pr.id,team:[0],compute:[501]});
+  assert.ok(!R.freeTalents(pa).includes(0));
+  assert.equal(R.capacity(pa),2,'攻关算力不做推理');
+  assert.equal(R.plan(s,a,[0],[],[pa.data[0].id]).valid,false,'攻关中的人才不能训练');
+  assert.ok(R.blockers(s,a,{t:'attack',pid:R.PROBLEMS[1].id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'));
+  s.turn=b;R.apply(s,{t:'attack',pid:pr.id,team:[-1],compute:[602]});
+  // 推进到 A 攻克
+  let guard=0;while(!s.solved[pr.id]&&guard++<40){if(s.phase==='ops')s.ps.forEach(q=>{q.hand=[];});R.apply(s,s.phase==='ops'?{t:'end'}:s.phase==='deploy'?{t:'deploy',pick:null}:R.bot(s))}
+  assert.equal(s.solved[pr.id],a);
+  assert.ok(!s.problems.includes(pr.id));
+  assert.equal(pb.jobs.filter(j=>j.kind==='prob').length,0,'对手攻关被放回');
+  assert.ok(s.hist.some(h=>h.items[a].some(x=>x.src==='problem'&&x.a===pr.id&&x.n===pr.agi)));
+});
+
+test('AGI 逐条记账：结算榜每家的明细之和 = 本轮 AGI 变化，回看记录同样保存', ()=>{
+  const s=R.create([2,0,3,9],17,{humans:[]});
+  while(s.phase!=='end'){R.apply(s,R.bot(s));if(s.phase==='settle'&&s.report){for(const r of s.report.rows){const sum=r.items.reduce((n,x)=>n+x.n,0);const p=s.ps[r.seat];
+    // AGI 下限 0 时扣分可能被截断，此时明细之和 ≤ 实际变化
+    if(p.agi>0)assert.equal(sum,r.agi,'seat '+r.seat+' round '+s.round);else assert.ok(sum<=r.agi)}}}
+  assert.equal(s.hist.length,s.round);
+  assert.ok(s.hist.every(h=>h.items.length===s.ps.length));
+});
+
+test('出牌记录 fx：谁的什么数值从多少变成多少（含对手被投毒、租用成交）', ()=>{
+  const s=toOps(R.create([1,0],10,{humans:[0,1]}));
+  const seat=s.turn,v=1-seat;s.ps[seat].hand=['poison','fund'];s.ps[seat].cash=5;s.ps[seat].ap=3;
+  s.ps[v].data=[{id:1,q:3}];
+  R.apply(s,{t:'card',card:'poison',target:v});
+  const fx=s.plays.at(-1).fx;
+  assert.ok(fx.some(f=>f.seat===v&&f.k==='stars'&&f.from===3&&f.to===2));
+  assert.ok(fx.some(f=>f.seat===seat&&f.k==='cash'&&f.from===5&&f.to===4));
+  s.turn=seat;R.apply(s,{t:'card',card:'fund'});
+  assert.ok(s.plays.at(-1).fx.some(f=>f.seat===seat&&f.k==='cash'&&f.to===f.from+4));
+});
+
+test('文字表：引擎会输出的每个 id 都有中文和英文；界面里写死的 id 也都在表里', ()=>{
+  const keys=[];
+  R.FIRMS.forEach(f=>keys.push(...['name','sub','perk'].map(k=>'firm.'+f.id+'.'+k)));
+  R.NATIONS.forEach(n=>keys.push('nat.'+n+'.name','nat.'+n+'.perk'));
+  R.TALENTS.forEach((_,i)=>keys.push('talent.'+i+'.name','talent.'+i+'.role'));
+  R.ROUND_EVENTS.forEach(e=>keys.push(...['name','effect','text'].map(k=>'ev.'+e+'.'+k)));
+  R.EVENTS.forEach(e=>keys.push('frontier.'+e+'.name','frontier.'+e+'.eff',...[0,1,2].map(i=>'frontier.'+e+'.'+i)));
+  R.PROBLEMS.forEach(p=>keys.push('prob.'+p.id+'.name','prob.'+p.id+'.text'));
+  for(let i=0;i<12;i++)keys.push('client.'+i);
+  ['cap','safe','share','stars','team'].forEach(k=>keys.push('req.'+k));
+  ['cash','income','agi','share'].forEach(k=>keys.push('rew.'+k));
+  ['agi','cash'].forEach(k=>keys.push('pen.'+k));
+  // 跑几局，收集引擎实际吐出的 why / play / fx / moment / agi 来源
+  for(const seed of [3,8,21]){const s=R.create([0,4,9,11],seed,{humans:[]});
+    while(s.phase!=='end'){
+      if(s.phase==='ops'&&!s.mini)for(const c of Object.keys(R.CARDS))R.blockers(s,s.turn,{t:'card',card:c}).forEach(w=>keys.push(w.k==='need'?'card.'+w.card+'.need':'why.'+w.k));
+      R.apply(s,R.bot(s));
+      for(const x of s.plays){if(x.d)keys.push('play.'+x.d.k);(x.fx||[]).forEach(f=>keys.push('fx.'+f.k))}
+    }
+    s.moments.forEach(m=>keys.push('moment.'+m.type));s.hist.forEach(h=>h.items.flat().forEach(x=>keys.push('agi.'+x.src)));
+  }
+  const ui=require('node:fs').readFileSync(__dirname+'/ui.js','utf8');
+  for(const m of ui.matchAll(/L\('([a-zA-Z0-9_.]+)'[,)]/g))keys.push(m[1]);
+  const missing=[...new Set(keys)].filter(k=>!I.T[k]||I.T[k].length!==2||I.T[k].some(x=>!x));
+  assert.deepEqual(missing,[]);
 });
