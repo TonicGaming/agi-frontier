@@ -156,7 +156,8 @@ const freeTalents=p=>p.talents.filter(t=>!p.jobs.some(j=>j.team.includes(t)));
 const freeCompute=p=>p.compute.filter(c=>!p.jobs.some(j=>j.compute.includes(c.id)));
 const computeTotal=p=>p.compute.reduce((n,c)=>n+c.v,0);
 // 推理容量 = 未投入训练的算力 + 本轮云端扩容（电力短缺时 −2，英伟点子 +1）。容量 × 5 是市占上限。
-const capacity=p=>Math.max(0,freeCompute(p).reduce((n,c)=>n+c.v,0)+p.cloud);
+// 推理容量：只算本轮没参与过训练的算力牌。本轮完工项目的算力牌记在 spent 里，下一轮才回到推理。
+const capacity=p=>Math.max(0,freeCompute(p).filter(c=>!(p.spent||[]).includes(c.id)).reduce((n,c)=>n+c.v,0)+p.cloud);
 const serveCap=p=>capacity(p)*C.serve;
 function doomFaces(s,gap){
   const from=C.doomFrom-(s.ps.length===2?1:0)+(ev(s,'hearing')?1:0)-(ev(s,'summit')?1:0);
@@ -289,7 +290,7 @@ function startRound(s){
   const evId=s.eventDeck.pop();s.ev=ROUND_EVENTS.find(e=>e.id===evId);
   moment(s,'event',-1,'轮初事件：'+s.ev.name);
   for(const p of s.ps){
-    p.agi0=p.agi;p.data.push({id:s.uid++,q:1});draw(s,p,2);p.promo=0;p.cloud=(ev(s,'power')?-2:0)+(perk(p,'infer')?1:0);p.ap=0;
+    p.agi0=p.agi;p.spent=[];p.data.push({id:s.uid++,q:1});draw(s,p,2);p.promo=0;p.cloud=(ev(s,'power')?-2:0)+(perk(p,'infer')?1:0);p.ap=0;
     if(ev(s,'open'))p.data.push({id:s.uid++,q:1});
     if(nat(p,'cn')){p.data.push({id:s.uid++,q:1});if(ev(s,'natteam'))p.cash+=4;if(ev(s,'export'))p.cloud-=2}
     if(nat(p,'us')&&ev(s,'chips'))p.cloud+=2;
@@ -381,7 +382,7 @@ function startDeploy(s){
       const roll=1+ri(s,6),gain=j.plan.gains[roll-1],align=j.plan.align+j.red;
       const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
       const m={id:s.uid++,name:FIRMS[p.f].prefix+' '+(p.ver+1+p.shelf.length),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
-      p.shelf.push(m);p.jobs.splice(p.jobs.indexOf(j),1);
+      p.shelf.push(m);p.jobs.splice(p.jobs.indexOf(j),1);p.spent=(p.spent||[]).concat(j.compute);
       for(const d of j.data||[])if(d.q>1)p.data.push({id:d.id,q:d.q-1});
       s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe});
       if(!s.best.jump||gain>s.best.jump.gain)s.best.jump={round:s.round,seat,gain,cap:m.cap};

@@ -225,3 +225,15 @@ test('国家：星条收入 +1；东方每轮多一份 1★ 数据；合规训�
   for(let seed=1;seed<200;seed++){const t=R.create([us,cn],seed);if(t.ev.id==='export'){assert.equal(t.ps[1].cloud,-2);assert.equal(t.ps[0].cloud,0);return}}
   assert.fail('没抽到出口管制');
 });
+
+test('本轮完工项目的算力牌当轮不计入推理，下一轮才回到推理', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const seat=s.turn,p=s.ps[seat];p.cash=30;p.cloud=0;p.compute=[card(960,13),card(961,2)];
+  R.apply(s,{t:'train',team:[-1],compute:[960],data:[p.data[0].id]});
+  assert.equal(R.capacity(p),2);
+  while(s.phase!=='deploy')R.apply(s,R.bot(s));
+  assert.equal(p.jobs.length,0);
+  assert.equal(R.capacity(p),2+p.cloud);
+  while(s.phase!=='auction')R.apply(s,R.bot(s));
+  assert.equal(R.capacity(p),15+p.cloud);
+});
