@@ -55,7 +55,7 @@
 <header id="band"></header>
 <main id="stage"></main>
 <footer id="dock"></footer>
-<div id="ov" hidden></div>
+<div id="ov" hidden role="dialog" aria-modal="true"></div>
 <dialog id="dlg"></dialog>
 <script>/*I18N*/</script>
 <script>/*ENGINE*/</script>

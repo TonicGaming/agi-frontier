@@ -14,4 +14,4 @@ fonttools varLib.instancer 'NotoSansSC[wght].ttf' wght=800 -o noto800.ttf
 pyftsubset noto800.ttf --text-file=zh.txt --flavor=woff2 --layout-features='' --output-file=noto-sans-sc-800-subset.woff2
 ```
 
-`zh.txt` 是 `i18n.js` + `ui.js` 里码位大于 U+2E80 的字符去重。
+`zh.txt` 是 `i18n.js` + `ui.js` 里码位大于 U+2E80 的字符，再加间隔号「·」（U+00B7，人名里用），去重。

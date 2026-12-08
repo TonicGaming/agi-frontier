@@ -171,7 +171,7 @@ test('灭世骰面：4 人局推后 2 级，最多 8 面；灭世优先于胜利
   const s=lastDeploy(R.create([1,0],1,{humans:[0,1]}),0);
   s.ps[0].agi=150;s.ps[0].model={id:1,name:'x',cap:30,safe:0};
   for(let r=1;;r++){const x=(Math.imul(r,1664525)+1013904223)>>>0;if(Math.floor(x/4294967296*20)===0){s.rng=r;break}}
-  R.apply(s,{t:'deploy',pick:null});
+  R.apply(s,{t:'deploy',pick:null});R.apply(s,{t:'roll'});
   assert.equal(s.end.type,'doom');
 });
 
@@ -307,10 +307,10 @@ test('合同：要求 + 奖励 + 条款（截止、罚则、独家 / 预付）�
 test('合同奖励：持续收入 = 每轮 +2，共 3 轮', ()=>{
   const s=lastDeploy(R.create([1,0],5,{humans:[0,1]}),0);
   const p=s.ps[0];p.contracts=[{id:'x',src:'offer',client:3,req:{k:'team',n:1},rew:{k:'income',n:2},due:9,pen:{k:'agi',n:2},excl:false,adv:0}];
-  R.apply(s,{t:'deploy',pick:null});
+  R.apply(s,{t:'deploy',pick:null});R.apply(s,{t:'roll'});
   assert.deepEqual(p.annuity,[{n:2,left:3}]);
   const base=s.report.rows[0].income;
-  R.apply(s,{t:'next'});lastDeploy(s,0);R.apply(s,{t:'deploy',pick:null});
+  R.apply(s,{t:'next'});lastDeploy(s,0);R.apply(s,{t:'deploy',pick:null});R.apply(s,{t:'roll'});
   assert.equal(s.report.rows[0].income-base,2);
 });
 
@@ -331,6 +331,7 @@ test('难题：需要已部署模型能力达标；团队与算力锁在攻关�
   s.turn=b;R.apply(s,{t:'attack',pid:pr.id,team:[-1],compute:[602]});
   // 推进到 A 攻克
   let guard=0;while(!s.solved[pr.id]&&guard++<40){if(s.phase==='ops')s.ps.forEach(q=>{q.hand=[];});R.apply(s,s.phase==='ops'?{t:'end'}:s.phase==='deploy'?{t:'deploy',pick:null}:R.bot(s))}
+  if(s.rolling)R.apply(s,{t:'roll'});
   assert.equal(s.solved[pr.id],a);
   assert.ok(!s.problems.includes(pr.id));
   assert.equal(pb.jobs.filter(j=>j.kind==='prob').length,0,'对手攻关被放回');
@@ -469,4 +470,23 @@ test('回看快照：打完的局每轮都有每家的快照；本轮资金流�
       });
     });
   }
+});
+
+test('D20：前沿模型的公司来掷；人类不点「掷骰」结算不会往下走；读档仍在等掷；没人部署时行动顺序第一位掷', ()=>{
+  const s=lastDeploy(R.create([1,0,2],3,{humans:[0]}),0);
+  s.ps[0].model={id:1,name:'x',cap:20,safe:10};s.ps[1].model={id:2,name:'y',cap:12,safe:12};s.ps[2].model=null;
+  R.apply(s,{t:'deploy',pick:null});
+  assert.equal(s.phase,'settle');assert.ok(s.rolling);assert.equal(s.report.roller,0);assert.equal(s.turn,0);assert.equal(s.report.d20,0);
+  assert.throws(()=>R.apply(s,{t:'next'}),/roll first/);
+  const n=s.hist.length,copy=JSON.parse(JSON.stringify(s));
+  assert.ok(copy.rolling);assert.deepEqual(R.bot(copy),{t:'roll'});
+  R.apply(s,{t:'roll'});R.apply(copy,{t:'roll'});
+  assert.ok(!s.rolling&&s.report.d20>=1);assert.equal(s.hist.length,n+1);assert.equal(copy.report.d20,s.report.d20,'掷骰结果由种子决定');
+  // 平局：能力相同取对齐更低的；完全相同按行动顺序
+  const t=R.create([1,0,2],4);t.order=[2,1,0];t.ps.forEach((p,i)=>p.model={id:i,cap:9,safe:3});
+  assert.equal(R.frontier(t).seat,2);
+  t.ps[0].model.safe=1;assert.equal(R.frontier(t).seat,0);
+  const u=lastDeploy(R.create([1,0],5,{humans:[0]}),0);u.ps.forEach(p=>p.model=null);u.ps.forEach(p=>p.shelf=[]);
+  R.apply(u,{t:'deploy',pick:null});
+  if(u.phase==='settle')assert.equal(u.report.roller,u.order[0]);
 });

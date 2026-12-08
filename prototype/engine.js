@@ -140,9 +140,10 @@ function doomFaces(s,gap){
   return Math.max(0,Math.min(8,gap-from+1));
 }
 // 前沿模型：能力最高的已部署模型，并列取对齐更低者。它决定全桌的 D20 事件。
+// 前沿模型：能力最高；平局取对齐更低（更危险）的；再平按行动顺序靠前的。
 function frontier(s){
   let best=-1;
-  s.ps.forEach((p,i)=>{if(!p.model)return;const b=best<0?null:s.ps[best].model;
+  (s.order||s.ps.map((_,i)=>i)).forEach(i=>{const p=s.ps[i];if(!p.model)return;const b=best<0?null:s.ps[best].model;
     if(!b||p.model.cap>b.cap||p.model.cap===b.cap&&p.model.safe<b.safe)best=i});
   if(best<0)return {seat:-1,gap:0,faces:0};
   const m=s.ps[best].model,gap=Math.max(0,m.cap-m.safe);
@@ -521,16 +522,22 @@ function settle(s){
     const raw=s.shareRaw[i];
     return {seat:i,capacity:cap,raw,served,share:p.share,capped:Math.max(0,raw-p.share),income,contracts};
   });
-  const fr=frontier(s),d20=1+ri(s,20);
+  const fr=frontier(s);
+  rows.forEach(r=>{const p=s.ps[r.seat];r.agi=p.agi-p.agi0;r.items=p.agiLog.slice()});
+  // D20 由前沿模型的公司来掷（没人部署时由行动顺序第一位掷）；等它点「掷骰」再结算。随机数在掷时才抽，顺序与以前一致。
+  s.report={round:s.round,rows,d20:0,event:null,text:0,frontier:fr,rankBefore:before,rankAfter:ranks(s),roller:fr.seat>=0?fr.seat:s.order[0]};
+  s.phase='settle';s.turn=s.report.roller;s.rolling=true;
+}
+function rollD20(s){
+  const r=s.report,rows=r.rows,fr=r.frontier,d20=1+ri(s,20);
   let event='calm';
   if(d20<=fr.faces)event='doom';
   else if(fr.seat>=0&&d20<=fr.faces+3){event='crisis';const p=s.ps[fr.seat];money(p,-Math.min(p.cash,3),'penalty');p.share=Math.max(0,p.share-5)}
   else if(d20>=19){event='spill';for(const p of s.ps)money(p,2,'event')}
   const text=ri(s,3);
   if(event!=='calm')moment(s,event,fr.seat,{});
-  rows.forEach(r=>{const p=s.ps[r.seat];r.agi=p.agi-p.agi0;r.items=p.agiLog.slice()});
   const after=ranks(s);
-  s.report={round:s.round,rows,d20,event,text,frontier:fr,rankBefore:before,rankAfter:after};
+  Object.assign(r,{d20,event,text,rankAfter:after});s.rolling=false;
   // 回看用的逐轮快照：每家的各项读数、本轮资金流水，以及本轮发生的事（拍卖、出牌、完工、发布、攻克、合同、D20）。
   s.hist.push({round:s.round,agi:s.ps.map(p=>p.agi),items:s.ps.map(p=>p.agiLog.slice()),faces:fr.faces,d20,event,
     snaps:s.ps.map((p,i)=>({agi:p.agi,cap:p.model?p.model.cap:0,safe:p.model?p.model.safe:0,share:p.share,compute:computeTotal(p),
@@ -540,7 +547,7 @@ function settle(s){
     plays:s.plays.map(x=>({seat:x.seat,t:x.t,card:x.card,d:x.d,target:x.target})),
     reveals:s.reveals.slice(),launches:s.launches.slice(),solves:(s.solves||[]).slice()});
   s.ps.forEach((p,i)=>{if(p.agi>=C.warn&&!s.warned.includes(i))s.warned.push(i)});
-  s.phase='settle';s.turn=-1;
+  s.turn=-1;
   if(event==='doom'){s.end={type:'doom',round:s.round};return}
   const top=Math.max(...s.ps.map(p=>p.agi));
   if(top>=C.goal||s.round>=C.maxRound){
@@ -582,6 +589,7 @@ function applyMini(s,a){
 }
 function apply(s,a){
   if(s.phase==='settle'){
+    if(s.rolling){if(a.t!=='roll')throw Error('settle: roll first');rollD20(s);return s}
     if(a.t!=='next')throw Error('settle: next only');
     if(s.end)s.phase='end';else startRound(s);
     return s;
@@ -713,7 +721,7 @@ function canMeet(p,req){
   return false;
 }
 function bot(s){
-  if(s.phase==='settle')return {t:'next'};
+  if(s.phase==='settle')return s.rolling?{t:'roll'}:{t:'next'};
   const seat=s.turn,p=s.ps[seat];
   if(s.phase==='auction'){
     const need=minBid(s);
