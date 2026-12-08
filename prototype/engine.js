@@ -1,334 +1,437 @@
-// The state contains only serializable data, including the random generator.
-const Rules = (() => {
-  const firms = [
-    ['Inhumane','非人研究所','首位顶尖人才减免 3 资金','星'],
-    ['CloseAI','闭源会','额外 5 初始资金','潮'],
-    ['gRot','烂梗云','永久增加 1 个算力位','北'],
-    ['DeepPeek','深窥科技','自带 1 份行业数据','棱'],
-    ['GemInEye','双子眼','开局部署能力 2 的模型','双'],
-    ['MetaMates','元友会','自带一份 3 星数据','元'],
-    ['Mistrial','风审所','开局模型对齐 3','风'],
-    ['PerpleXed','困惑搜索','每次训练的研究加值 +1','惑'],
-    ['Hugging Fiasco','抱抱翻车社','开源模型被采用时获 6 AGI','抱'],
-    ['Qwack','千问鸭','营销牌增加 4 点市占','鸭'],
-    ['Moonshort','月之近面','训练团队额外获得 1 工程','月'],
-    ['NVIDEA','英伟点子','时租一次获得 2 个算力位','芯']
-  ];
-  const phases = ['筹备','操作','部署','结算'];
-  const defaults = { goal:100, points:3, cash:14, capitalBonus:5, discount:3, breakthrough:18, milestone:8, publication:3, researchTarget:6 };
-  const talent=(name,role,cost,eng,res,guard,portrait)=>({name,role,cost,eng,res,guard,portrait,type:'人才'});
-  const junior=talent('驻场团队','通才',0,1,1,1,-1);
-  const assets=[
-    talent('黄任算','首席工程师',4,4,1,1,0),talent('杰弗里·辛算','首席研究员',6,1,4,1,1),
-    talent('达莉娅·安可控','首席安全官',5,1,1,4,2),talent('林纳斯·托管兹','集群架构师',4,3,2,1,3),
-    talent('李非非','推理研究员',4,1,3,2,4),talent('简·莱核','可靠性工程师',4,2,1,3,5),
-    ...[1,2,3,4].map((units,i)=>({type:'算力',name:['边缘节点','并行阵列','计算集群','超算中心'][i],cost:[2,3,5,7][i],units})),
-    ...[1,2,3].map((quality,i)=>({type:'数据',name:['公开语料','专家标注集','审校金标准'][i],quality,cost:[1,3,5][i]}))
-  ];
-  // Alternate lots keep all three markets supplied without duplicating a displayed card.
-  assets.push({type:'数据',name:'行业样本库',quality:2,cost:3},
-    {type:'数据',name:'检验题库',quality:3,cost:5},
-    {type:'算力',name:'推理阵列',units:3,cost:4},{type:'算力',name:'训练机柜',units:4,cost:6});
-  // Nonnegative IDs beyond baseCount already identify contractors in saved games.
-  // Expansion catalogue IDs descend from -2; -1 is the resident team.
-  const expansion=[
-    talent('梁文算','并行系统专家',6,4,2,1,6),talent('艾达·调参斯','编译器工程师',4,3,1,2,7),
-    talent('辛格·有解','优化理论研究员',6,2,4,1,8),talent('凯文·缓存','推理加速工程师',4,2,3,1,9),
-    talent('诺拉·验真','评测科学家',5,1,3,3,10),talent('图灵·有界','形式验证专家',6,1,2,4,11)
-  ];
-  const catalogue=assets.map((_,i)=>i).concat(expansion.map((_,i)=>-2-i));
-  const baseCount=assets.length;
-  const marketTypes=['人才','算力','数据'];
-  function asset(k){
-    if(k<=-2)return expansion[-2-k];
-    if(k<baseCount)return assets[k];
-    const n=k-baseCount,profile=assets[n%6];
-    return {...profile,name:profile.role+' · 外聘 '+(n+1)};
+// 前沿竞局规则引擎。无 DOM，状态全为可序列化数据（含随机数种子）：
+// 同一种子 + 同一行动序列 = 同一局。网页内联加载（window.Rules），node 用 require。
+(function(){
+'use strict';
+
+// k 是规则里引用公司特长的键；prefix 是模型默认名前缀。
+const FIRMS=[
+  {k:'align',  en:'Inhumane',      cn:'非人研究所',perk:'每次训练完工对齐额外 +1',prefix:'Clod'},
+  {k:'cash',   en:'CloseAI',       cn:'闭源会',   perk:'初始资金 +2',prefix:'GPT'},
+  {k:'compute',en:'gRot',          cn:'烂梗云',   perk:'开局多一张 2 点算力',prefix:'Rot'},
+  {k:'work',   en:'DeepPeek',      cn:'深窥科技', perk:'训练工作量 12 → 9',prefix:'Peek'},
+  {k:'model',  en:'GemInEye',      cn:'双子眼',   perk:'开局已部署能力 1 / 对齐 1 的模型，资金 +2',prefix:'Gem'},
+  {k:'data',   en:'MetaMates',     cn:'元友会',   perk:'开局自带一份 3★ 数据',prefix:'Llamb'},
+  {k:'safe',   en:'Mistrial',      cn:'风审所',   perk:'结算时已部署模型 能力−对齐 ≤2 则 AGI +4',prefix:'Mistrial'},
+  {k:'gain',   en:'PerpleXed',     cn:'困惑搜索', perk:'每次训练完工能力额外 +1',prefix:'Perp'},
+  {k:'ap',     en:'Hugging Fiasco',cn:'抱抱翻车社',perk:'每轮多 1 次行动',prefix:'Hug'},
+  {k:'users',  en:'Qwack',         cn:'千问鸭',   perk:'服务市占换 AGI：每 4 点 +1（原 10 点）',prefix:'Qwack'},
+  {k:'eng',    en:'Moonshort',     cn:'月之近面', perk:'每次训练工程 +1',prefix:'Kimmy'},
+  {k:'chips',  en:'NVIDEA',        cn:'英伟点子', perk:'拍下算力牌少付 1',prefix:'Nemo'}
+];
+const perk=(p,k)=>FIRMS[p.f].k===k;
+
+// portrait 0–5 在 talent-comics.jpg，6–11 在 talent-comics-2.jpg（3×2 网格）
+const TALENTS=[
+  {name:'黄任算',role:'首席工程师',eng:5,res:1,safe:1,cost:6},
+  {name:'杰弗里·辛算',role:'首席研究员',eng:1,res:5,safe:1,cost:7},
+  {name:'达莉娅·安可控',role:'首席安全官',eng:1,res:1,safe:5,cost:5},
+  {name:'林纳斯·托管兹',role:'集群架构师',eng:4,res:2,safe:1,cost:5},
+  {name:'李非非',role:'推理研究员',eng:1,res:4,safe:2,cost:5},
+  {name:'简·莱核',role:'可靠性工程师',eng:3,res:1,safe:3,cost:4},
+  {name:'梁文算',role:'并行系统专家',eng:4,res:3,safe:0,cost:6},
+  {name:'艾达·调参斯',role:'编译器工程师',eng:3,res:2,safe:1,cost:4},
+  {name:'辛格·有解',role:'优化理论研究员',eng:2,res:4,safe:1,cost:5},
+  {name:'凯文·缓存',role:'推理加速工程师',eng:3,res:3,safe:1,cost:5},
+  {name:'诺拉·验真',role:'评测科学家',eng:1,res:3,safe:3,cost:5},
+  {name:'图灵·有界',role:'形式验证专家',eng:1,res:2,safe:4,cost:5}
+].map((t,i)=>({...t,portrait:i}));
+// 驻场团队 id = -1；人才牌堆抽空后补外聘人才，id ≥ 100。
+const RESIDENT={name:'驻场团队',role:'通才',eng:1,res:1,safe:1,cost:0,portrait:-1};
+const GENERIC=[[3,2,1,'外聘工程师'],[1,3,2,'外聘研究员'],[2,1,3,'外聘安全员']];
+function talent(id){
+  if(id===-1)return RESIDENT;
+  if(id<100)return TALENTS[id];
+  const [eng,res,safe,role]=GENERIC[(id-100)%3];
+  return {name:role+' '+(id-99),role,eng,res,safe,cost:4,portrait:-1};
+}
+
+// 每张行动牌：费用、条件、效果、结算时机，界面原样展示。
+const CARDS={
+  align:  {name:'对齐评测',cost:1,need:'有已部署模型',effect:'已部署模型对齐 +2',when:'立即'},
+  redteam:{name:'红队演练',cost:2,need:'有在训项目',effect:'最早完工的在训项目完工时对齐 +3',when:'完工时'},
+  market: {name:'产品发布会',cost:2,need:'有已部署模型',effect:'本轮市占重算时 +4',when:'部署后'},
+  fund:   {name:'融资路演',cost:0,need:'无',effect:'资金 +4',when:'立即'},
+  hunt:   {name:'猎头名单',cost:0,need:'无',effect:'抽 2 张牌',when:'立即'},
+  review: {name:'战略复盘',cost:1,need:'无',effect:'抽 1 张牌，并多 1 次行动',when:'立即'},
+  crunch: {name:'加班冲刺',cost:1,need:'有剩余工期 ≥2 的项目',effect:'剩余工期最长的项目工期 −1',when:'立即'},
+  cloud:  {name:'云端扩容',cost:2,need:'无',effect:'本轮推理容量 +3 算力',when:'结算时'},
+  paper:  {name:'安全白皮书',cost:1,need:'已部署模型 能力−对齐 ≤2',effect:'AGI +4',when:'立即'},
+  clean:  {name:'数据清洗',cost:1,need:'有 3★ 以下的数据',effect:'星级最低的一份数据 +1★',when:'立即'}
+};
+const DECK=['align','align','align','redteam','market','market','fund','fund','hunt','hunt','review','crunch','cloud','cloud','paper','clean'];
+// 平衡参数。simulate.cjs 可用 JSON 覆盖。doomFrom：前沿模型能力−对齐达到该值起，灭世占 1 个 D20 面（2 人局提前 1）。
+const C={goal:100,maxRound:12,ap:3,cash:12,work:12,serve:5,trainFee:2,sell:2,hand:8,publish:4,milestone:5,doomFrom:4,income:3};
+const PHASES=['auction','ops','deploy','settle'];
+const SUITS='♠♥♦♣';
+const EVENTS={doom:'灭世',crisis:'信任危机',spill:'科研外溢',calm:'平稳运行'};
+
+function rnd(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296}
+function ri(s,n){return Math.floor(rnd(s)*n)}
+function shuffle(s,a){for(let i=a.length-1;i>0;i--){const j=ri(s,i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function note(s,msg){s.log.unshift('R'+s.round+' · '+msg);if(s.log.length>80)s.log.length=80}
+const who=(s,i)=>FIRMS[s.ps[i].f].en;
+
+// 算力牌是一副 1–6 × 四花色的扑克，抽空重洗；v 给定时直接造一张。
+function computeCard(s,v){
+  if(v)return {id:s.uid++,v,suit:SUITS[0]};
+  if(!s.computeDeck.length){for(let v=1;v<=6;v++)for(const su of SUITS)s.computeDeck.push([v,su]);shuffle(s,s.computeDeck)}
+  const [cv,su]=s.computeDeck.pop();return {id:s.uid++,v:cv,suit:su};
+}
+function draw(s,p,n){
+  for(let i=0;i<n&&p.hand.length<C.hand;i++){
+    if(!p.deck.length)p.deck=shuffle(s,p.discard.splice(0));
+    if(!p.deck.length)break;
+    p.hand.push(p.deck.pop());
   }
-  function fillMarket(s,type,exclude=-1){
-    const row=s.stalls[type];
-    const owned=type==='人才'?new Set(s.ps.flatMap(p=>p.staff)):new Set();
-    while(row.length<4){
-      const pool=catalogue.filter(i=>asset(i).type===type&&!row.includes(i)&&!owned.has(i)&&i!==exclude);
-      row.push(pool.length?pool[Math.floor(random(s)*pool.length)]:baseCount+s.reserve++);
+}
+
+function create(firms=[1,0,2,3],seed=1,opts={}){
+  if(firms.length<2||firms.length>4||new Set(firms).size!==firms.length||firms.some(f=>!FIRMS[f]))throw Error('请选择 2–4 家不同公司');
+  const humans=opts.humans||[0];
+  const s={seed,rng:(seed>>>0)||1,uid:1,round:0,phase:'auction',turn:0,ps:[],talentDeck:[],computeDeck:[],
+    lots:[],lotIdx:-1,auction:null,reveals:[],launches:[],offers:[],offerSeq:0,milestones:[],log:[],plays:[],end:null,report:null,generic:100};
+  s.talentDeck=shuffle(s,TALENTS.map((_,i)=>i));
+  s.ps=firms.map((f,i)=>{
+    const p={f,bot:!humans.includes(i),cash:C.cash,agi:0,share:0,talents:[-1],compute:[computeCard(s,2)],data:[],
+      hand:[],deck:shuffle(s,DECK.slice()),discard:[],jobs:[],model:null,shelf:[],contract:null,promo:0,cloud:0,ap:0,ver:0};
+    if(perk(p,'cash'))p.cash+=2;
+    if(perk(p,'compute'))p.compute.push(computeCard(s,2));
+    if(perk(p,'model')){p.model={id:s.uid++,name:'Gem 1',cap:1,safe:1};p.ver=1;p.cash+=2}
+    if(perk(p,'data'))p.data.push({id:s.uid++,q:3});
+    draw(s,p,3);
+    return p;
+  });
+  startRound(s);
+  return s;
+}
+
+// ---------- 查询 ----------
+const freeTalents=p=>p.talents.filter(t=>!p.jobs.some(j=>j.team.includes(t)));
+const freeCompute=p=>p.compute.filter(c=>!p.jobs.some(j=>j.compute.includes(c.id)));
+// 推理容量 = 未投入训练的算力 + 本轮云端扩容。
+const capacity=p=>freeCompute(p).reduce((n,c)=>n+c.v,0)+p.cloud;
+const doomFaces=(s,gap)=>Math.max(0,Math.min(8,gap-C.doomFrom+(s.ps.length===2?2:1)));
+// 前沿模型：能力最高的已部署模型，并列取对齐更低者。它决定全桌的 D20 事件。
+function frontier(s){
+  let best=-1;
+  s.ps.forEach((p,i)=>{if(!p.model)return;const b=best<0?null:s.ps[best].model;
+    if(!b||p.model.cap>b.cap||p.model.cap===b.cap&&p.model.safe<b.safe)best=i});
+  if(best<0)return {seat:-1,gap:0,faces:0};
+  const m=s.ps[best].model,gap=Math.max(0,m.cap-m.safe);
+  return {seat:best,gap,faces:doomFaces(s,gap)};
+}
+function ranks(s){ // 1 = 领先；按 AGI，平局看市占
+  return s.ps.map(p=>1+s.ps.filter(q=>q.agi>p.agi||q.agi===p.agi&&q.share>p.share).length);
+}
+function minBid(s){const a=s.auction;return a.high<0?s.lots[s.lotIdx].cost:a.bid+1}
+
+// 训练预测：团队（1–4 人）+ 任意算力 + 一份数据。why 是不能开训的原因。
+function plan(s,seat,team,computeIds,dataId){
+  const p=s.ps[seat],out={valid:false,why:'',cost:C.trainFee*team.length};
+  const tal=team.map(talent);
+  const comp=computeIds.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean);
+  const data=p.data.find(d=>d.id===dataId);
+  const E=tal.reduce((n,t)=>n+t.eng,0)+(perk(p,'eng')?1:0);
+  const R=tal.reduce((n,t)=>n+t.res,0);
+  const S=tal.reduce((n,t)=>n+t.safe,0);
+  const Cm=comp.reduce((n,c)=>n+c.v,0);
+  const q=data?data.q:0;
+  const pair=(a,b)=>tal.some((x,i)=>x[a]>=3&&tal.some((y,j)=>j!==i&&y[b]>=3));
+  const combos=[];
+  if(pair('eng','res'))combos.push('ER');
+  if(pair('res','safe'))combos.push('RS');
+  if(pair('eng','safe'))combos.push('ES');
+  const work=perk(p,'work')?9:C.work;
+  const rounds=Math.max(1,Math.ceil(work/Math.max(1,Cm+E))-(combos.includes('ES')?1:0));
+  const bonus=(combos.includes('ER')?1:0)+(perk(p,'gain')?1:0);
+  const gain=roll=>Math.max(1,Math.floor((roll+R+2*q+Math.floor(Cm/2))/3))+bonus;
+  const align=Math.floor((S+q)/2)+(combos.includes('RS')?2:0)+(perk(p,'align')?1:0);
+  Object.assign(out,{E,R,S,C:Cm,q,work,rounds,gains:[1,2,3,4,5,6].map(gain),align,combos});
+  if(!team.length||team.length>4||new Set(team).size!==team.length||team.some(t=>!freeTalents(p).includes(t)))out.why='team';
+  else if(!data)out.why='data';
+  else if(p.cash<out.cost)out.why='cash';
+  else if(comp.length!==computeIds.length||comp.some(c=>!freeCompute(p).includes(c)))out.why='compute';
+  else out.valid=true;
+  return out;
+}
+function canPlay(s,seat,card){
+  const p=s.ps[seat];
+  if(!CARDS[card]||!p.hand.includes(card)||p.cash<CARDS[card].cost)return false;
+  switch(card){
+    case 'align':case 'market':return !!p.model;
+    case 'redteam':return p.jobs.length>0;
+    case 'crunch':return p.jobs.some(j=>j.left>=2);
+    case 'paper':return !!p.model&&p.model.cap-p.model.safe<=2;
+    case 'clean':return p.data.some(d=>d.q<3);
+  }
+  return true;
+}
+
+// ---------- 轮次推进 ----------
+// 合同交替出两类：性能型（能力门槛高）和可信型（对齐门槛高），门槛随轮次上涨。
+function newOffer(s){
+  const n=s.offerSeq++,r=s.round,perf=n%2===0;
+  const names=perf?['算力公社 · 推理采购','回声电台 · 语音检索','无人书局 · 知识索引','离线银行 · 文档识别']:['北岸医院 · 可信部署','港务局 · 安全验收','公共档案馆 · 隐私审查','云上学堂 · 可靠评测'];
+  return perf?{id:'k'+n,name:names[(n>>1)%4],cap:3+2*r,safe:Math.max(1,r),term:2,pay:6,agi:8}
+             :{id:'k'+n,name:names[(n>>1)%4],cap:2+r,safe:2+r,term:2,pay:8,agi:6};
+}
+function startRound(s){
+  s.round++;s.phase='auction';s.plays=[];s.report=null;
+  const n=s.ps.length;
+  // AGI 落后者先手，平局按轮次轮换。
+  s.order=s.ps.map((_,i)=>i).sort((a,b)=>s.ps[a].agi-s.ps[b].agi||(a-s.round+99*n)%n-(b-s.round+99*n)%n);
+  for(const p of s.ps){p.agi0=p.agi;p.data.push({id:s.uid++,q:1});draw(s,p,2);p.promo=0;p.cloud=0;p.ap=0}
+  s.offers=[newOffer(s),newOffer(s)];
+  const lots=[];
+  for(let i=0;i<2;i++){
+    if(!s.talentDeck.length)s.talentDeck.push(s.generic++);
+    const id=s.talentDeck.shift();lots.push({kind:'talent',id,cost:talent(id).cost});
+  }
+  for(let i=0;i<(n>=3?3:2);i++){const c=computeCard(s);lots.push({kind:'compute',card:c,cost:c.v})}
+  for(let i=0;i<2;i++){const x=rnd(s),q=x<.4?1:x<.8?2:3;lots.push({kind:'data',q,cost:2*q-1})}
+  const order={talent:0,compute:1,data:2};
+  lots.sort((a,b)=>order[a.kind]-order[b.kind]||a.cost-b.cost);
+  s.lots=lots;s.lotIdx=-1;
+  note(s,'第 '+s.round+' 轮开始');
+  nextLot(s);
+}
+function nextSeat(s,from,ok){const n=s.ps.length;for(let k=1;k<=n;k++){const i=((from+k)%n+n)%n;if(ok(i))return i}return -1}
+// 逐件拍卖：起拍价 = 牌面价，每次至少加 1；付不起的自动退出，只剩最高价者即成交。
+function nextLot(s){
+  const n=s.ps.length;
+  while(true){
+    s.lotIdx++;
+    if(s.lotIdx>=s.lots.length){s.auction=null;startOps(s);return}
+    const lot=s.lots[s.lotIdx],first=s.order[s.lotIdx%n];
+    const active=s.ps.map((_,i)=>i).filter(i=>s.ps[i].cash>=lot.cost);
+    s.auction={high:-1,bid:0,active,out:s.ps.map((_,i)=>i).filter(i=>!active.includes(i))};
+    if(!active.length){unsold(s,lot);continue}
+    s.turn=nextSeat(s,first-1,i=>active.includes(i));
+    return;
+  }
+}
+function unsold(s,lot){lot.result={seat:-1};if(lot.kind==='talent')s.talentDeck.push(lot.id);note(s,lotName(lot)+' 流拍')}
+function lotName(lot){return lot.kind==='talent'?talent(lot.id).name:lot.kind==='compute'?'算力 '+lot.card.v:'数据 '+lot.q+'★'}
+function advanceAuction(s){
+  const a=s.auction,lot=s.lots[s.lotIdx],need=minBid(s);
+  for(const i of a.active.slice())if(i!==a.high&&s.ps[i].cash<need){a.active=a.active.filter(x=>x!==i);a.out.push(i)}
+  const rivals=a.active.filter(i=>i!==a.high);
+  if(a.high>=0&&!rivals.length){
+    const p=s.ps[a.high],price=lot.kind==='compute'&&perk(p,'chips')?Math.max(0,a.bid-1):a.bid;
+    p.cash-=price;lot.result={seat:a.high,price};
+    if(lot.kind==='talent')p.talents.push(lot.id);
+    else if(lot.kind==='compute')p.compute.push(lot.card);
+    else p.data.push({id:s.uid++,q:lot.q});
+    note(s,who(s,a.high)+' 以 '+price+' 拍得 '+lotName(lot));
+    nextLot(s);return;
+  }
+  if(a.high<0&&!a.active.length){unsold(s,lot);nextLot(s);return}
+  s.turn=nextSeat(s,s.turn,i=>rivals.includes(i));
+}
+function startOps(s){
+  s.phase='ops';s.plays=[];
+  for(const p of s.ps)p.ap=C.ap+(perk(p,'ap')?1:0);
+  s.turn=s.order[0];
+}
+function endAction(s,seat){
+  const n=s.ps.length,start=s.order.indexOf(seat);
+  for(let k=1;k<=n;k++){const i=s.order[(start+k)%n];if(s.ps[i].ap>0){s.turn=i;return}}
+  startDeploy(s);
+}
+// 部署阶段开头，到期项目逐个掷 D6 完工，新模型进入各自的候选架，再按顺序决定发布或雪藏。
+function startDeploy(s){
+  s.phase='deploy';s.reveals=[];s.launches=[];
+  for(const seat of s.order){
+    const p=s.ps[seat];
+    for(const j of p.jobs.slice()){
+      j.left--;
+      if(j.left>0)continue;
+      const roll=1+ri(s,6),gain=j.plan.gains[roll-1],align=j.plan.align+j.red;
+      const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
+      const m={id:s.uid++,name:FIRMS[p.f].prefix+' '+(p.ver+1+p.shelf.length),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
+      p.shelf.push(m);p.jobs.splice(p.jobs.indexOf(j),1);
+      s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe});
+      note(s,who(s,seat)+' 完工：D6='+roll+'，能力 +'+gain+' → '+m.cap+'，对齐 '+m.safe);
     }
-    row.sort((a,b)=>asset(a).cost-asset(b).cost||a-b);
   }
-  const offerNames={contract:['算力公社 · 推理采购','离线银行 · 文档识别','回声电台 · 语音检索','无人书局 · 知识索引'],audit:['北岸医院 · 可信部署','公共档案馆 · 隐私审查','港务局 · 安全验收','云上学堂 · 可靠评测']};
-  function nextOffer(s,id){
-    const n=s.offerSeq[id]++,audit=id==='audit';
-    return {name:offerNames[id][n%4],cap:(audit?Math.ceil(s.round/2):2+s.round)+(n%2),
-      safe:audit?2+s.round:Math.ceil(s.round/2),money:(audit?5:7)+n%2,points:audit?4:6,term:audit?2:3};
-  }
-  const trainingRoutes={train:[5,0],scale:[9,2],hybrid:[8,2],tune:[4,0]};
-  const kind=id=>id.split(':')[0];
-  const isTraining=id=>Object.hasOwn(trainingRoutes,id)||id.startsWith('reuse');
-  function plan(p,route,staff,units,quality){
-    const t=asset(staff)||junior;
-    const [work,bonus]=trainingRoutes[route]||trainingRoutes.tune;
-    const res=t.res+Number(p.f===7);
-    const rounds=Math.max(1,Math.ceil(work/(units+t.eng+Number(p.f===10))));
-    const gain=roll=>Math.max(1,Math.floor((roll+quality+res+bonus)/3));
-    const safety=Math.floor((quality+t.guard)/3);
-    return {staff,units,quality,rounds,safety,low:gain(1),high:gain(6),bonus,res};
-  }
-  function allocateMarket(s){
-    const rewards=(key,values,p)=>values[s.ps.filter(q=>q[key]>p[key]).length];
-    const raw=s.ps.map(p=>p.share+p.promo+rewards('cap',[5,3,2,1],p)+rewards('safe',[3,2,1,0],p));
-    const sum=raw.reduce((a,b)=>a+b,0);
-    const exact=raw.map(n=>sum>100?n*100/sum:n);
-    const whole=exact.map(Math.floor);
-    const order=s.order.slice().sort((a,b)=>(exact[b]-whole[b])-(exact[a]-whole[a]));
-    const left=Math.min(sum,100)-whole.reduce((a,b)=>a+b,0);
-    for(const seat of order.slice(0,left))whole[seat]++;
-    s.ps.forEach((p,i)=>{p.share=whole[i];p.promo=0});
-  }
-  function random(s){ s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0; return s.rng/4294967296 }
-  function note(s,msg){s.log.unshift('R'+s.round+' · '+msg);s.log.length=Math.min(60,s.log.length)}
-  function create(ids=[0,1,2,3],seed=1,config={}){
-    if(ids.length<2||ids.length>4||new Set(ids).size!==ids.length||ids.some(i=>!firms[i])) throw Error('请选择 2–4 家不同公司');
-    const c={...defaults,...config};
-    const s={c,edition:3,rng:seed>>>0,round:0,ps:ids.map(f=>({f,cash:c.cash+(f===1?c.capitalBonus:0),data:+(f===3),rep:f===0,talent:0,cap:f===4?2:1,safe:f===6?3:1,purchases:[],staff:[-1],capacity:1+Number(f===2),samples:f===5?[3]:f===3?[2]:[],promo:0,version:0,share:0,score:0,lease:0,jobs:[],ready:[],open:0,contract:null})),milestones:[],science:0,log:[],end:null,first:[],policy:0};
-    start(s);return s
-  }
-  const cardNames = {
-    train:'基础架构', align:'安全评测', scale:'规模扩展', hybrid:'联合训练', tune:'行业微调',
-    rent:'计算时租', marketing:'产品发布会', finance:'融资路演', contract:'企业委托',
-    audit:'可信部署', open:'开放权重', lobby:'采购听证', research:'千禧年攻关'
-  };
-  function deal(s,p){
-    const first=!p.hand;
-    if(first){p.hand=['train','align'];p.deck=Object.keys(cardNames).filter(id=>!p.hand.includes(id));p.discard=[]}
-    p.deck??=Object.keys(cardNames).filter(id=>!p.hand.includes(id));p.discard??=[];
-    for(let i=0;i<(first?3:2);i++){
-      if(!p.deck.length)p.deck=p.discard.splice(0);
-      if(!p.deck.length)p.deck=Object.keys(cardNames);
-      p.hand.push(p.deck.splice(Math.floor(random(s)*p.deck.length),1)[0]);
+  s.deployQueue=s.order.filter(i=>s.ps[i].shelf.length);
+  nextDeploy(s);
+}
+function nextDeploy(s){
+  if(s.deployQueue.length){s.turn=s.deployQueue.shift();return}
+  // 市占重算：能力排名 +5/3/2/1，对齐排名 +3/2/1/0，营销直接加点；合计超过 100 时按比例缩减。
+  s.shareBefore=s.ps.map(p=>p.share);
+  const live=s.ps.filter(p=>p.model);
+  const reward=(p,key,vals)=>vals[live.filter(q=>q.model[key]>p.model[key]).length]||0;
+  const raw=s.ps.map(p=>p.model?p.share+reward(p,'cap',[5,3,2,1])+reward(p,'safe',[3,2,1,0])+p.promo:p.share);
+  const sum=raw.reduce((a,b)=>a+b,0);
+  if(sum>100){
+    const exact=raw.map(v=>v*100/sum),whole=exact.map(Math.floor);
+    let left=100-whole.reduce((a,b)=>a+b,0);
+    const idx=exact.map((_,i)=>i).sort((a,b)=>(exact[b]-whole[b])-(exact[a]-whole[a])||a-b);
+    for(const i of idx){if(left<=0)break;whole[i]++;left--}
+    s.ps.forEach((p,i)=>p.share=whole[i]);
+  }else s.ps.forEach((p,i)=>p.share=raw[i]);
+  s.shareMid=s.ps.map(p=>p.share);
+  settle(s);
+}
+function publish(s,seat,m){
+  const p=s.ps[seat],prev=p.model?p.model.cap:0;
+  p.model={id:m.id,name:m.name,cap:m.cap,safe:m.safe};p.ver++;
+  p.shelf.splice(p.shelf.indexOf(m),1);
+  p.agi+=Math.max(0,m.cap-prev)*C.publish;
+  for(let t=5;t<=m.cap;t+=5)if(!s.milestones.includes(t)){s.milestones.push(t);p.agi+=C.milestone;note(s,who(s,seat)+' 首达能力 '+t+'，AGI +'+C.milestone)}
+  note(s,who(s,seat)+' 发布「'+m.name+'」能力 '+m.cap+' / 对齐 '+m.safe);
+}
+// 结算：推理容量服务市占 → 收入与 AGI；没服务到的市占流失一半；兑现合同；最后掷前沿 D20。
+function settle(s){
+  const before=ranks(s);
+  const rows=s.ps.map((p,i)=>{
+    const cap=capacity(p),served=Math.min(p.share,cap*C.serve);
+    const income=C.income+Math.floor(served/5),lost=Math.ceil((p.share-served)/2);
+    p.cash+=income;p.share-=lost;p.agi+=Math.floor(served/(perk(p,'users')?4:10));
+    if(perk(p,'safe')&&p.model&&p.model.cap-p.model.safe<=2)p.agi+=4;
+    let contract=null;
+    if(p.contract){
+      const k=p.contract;
+      if(p.model&&p.model.cap>=k.cap&&p.model.safe>=k.safe){p.cash+=k.pay;p.agi+=k.agi;contract={ok:true,pay:k.pay,agi:k.agi};p.contract=null;note(s,who(s,i)+' 兑现合同 '+k.name)}
+      else if(k.due<=s.round){contract={ok:false};p.contract=null;note(s,who(s,i)+' 合同到期作废')}
     }
-  }
-  function restore(s){
-    if(s.edition!==3){
-      const ids=[1,8,11,0,7,12];
-      s.market=s.market.map(k=>ids[k]);if(s.auction)s.auction.k=ids[s.auction.k];
-      const sum=s.ps.reduce((n,p)=>n+p.share,0);
-      for(const p of s.ps){
-        p.staff=[-1,...[0,1,2,3,4,5].slice(0,p.talent)];
-        p.samples=Array(p.data??0).fill(2).concat(1);p.data=p.samples.length;
-        p.capacity=1+Number(p.f===2);p.version=0;p.promo=0;
-        p.share=sum?Math.floor(100*p.share/sum):0;
-        p.ready=p.ready.map(cap=>({cap,safe:p.safe}));
-        for(const j of p.jobs)Object.assign(j,{staff:-1,quality:1,res:1,bonus:0,baseSafe:p.safe,safety:0,start:s.round,rounds:Math.max(1,j.due-s.round+1)});
-      }
-      s.offers={contract:{name:'算力公社 · 推理采购',cap:s.round+2,safe:1,money:7,points:6,term:3},audit:{name:'北岸医院 · 可信部署',cap:1,safe:s.round+2,money:5,points:4,term:2}};
-      s.edition=3;
-    }
-    for(const p of s.ps)if(!Array.isArray(p.hand))deal(s,p);
-    s.reserve??=0;
-    s.offerSeq??={contract:1,audit:1};
-    for(const id of ['contract','audit'])if(!s.offers[id])s.offers[id]=nextOffer(s,id);
-    if(!s.stalls){
-      s.marketType=s.auction?asset(s.auction.k).type:marketTypes[(s.round-1)%3];
-      s.stalls=Object.fromEntries(marketTypes.map(t=>[t,s.market.filter(k=>asset(k).type===t)]));
-      for(const type of marketTypes)fillMarket(s,type);
-    }
-    s.market=s.stalls[s.marketType];
-    for(const p of s.ps){p.purchases??=[];p.discard??=[];p.deck??=Object.keys(cardNames).filter(id=>!p.hand.includes(id))}
-    s.plays??=[];
+    return {seat:i,capacity:cap,served,share:p.share,lost,income,contract};
+  });
+  const fr=frontier(s),d20=1+ri(s,20);
+  let event='calm';
+  if(d20<=fr.faces)event='doom';
+  else if(fr.seat>=0&&d20<=fr.faces+3){event='crisis';const p=s.ps[fr.seat];p.cash=Math.max(0,p.cash-3);p.share=Math.max(0,p.share-5)}
+  else if(d20>=19){event='spill';for(const p of s.ps)p.cash+=2}
+  note(s,'前沿事件 D20='+d20+' · '+EVENTS[event]);
+  rows.forEach(r=>r.agi=s.ps[r.seat].agi-s.ps[r.seat].agi0);
+  const after=ranks(s);
+  s.report={round:s.round,rows,d20,event,frontier:fr,rankBefore:before,rankAfter:after};
+  s.phase='settle';s.turn=-1;
+  if(event==='doom'){s.end={type:'doom',round:s.round};return}
+  const top=Math.max(...s.ps.map(p=>p.agi));
+  if(top>=C.goal||s.round>=C.maxRound)s.end={type:top>=C.goal?'win':'time',winner:after.indexOf(1),round:s.round};
+}
+
+// ---------- 行动 ----------
+function apply(s,a){
+  if(s.phase==='settle'){
+    if(a.t!=='next')throw Error('结算阶段只能继续');
+    if(s.end)s.phase='end';else startRound(s);
     return s;
   }
-  function start(s){
-    s.round++;s.phase=0;s.auction=null;s.first=[];s.ps.forEach(p=>{p.eligible=true;p.ap=s.c.points;p.lease=0;p.samples.push(1);p.data=p.samples.length;deal(s,p)});
-    s.order=s.ps.map((_,i)=>i).sort((a,b)=>s.ps[b].score-s.ps[a].score || ((a+s.ps.length-s.round%s.ps.length)%s.ps.length)-((b+s.ps.length-s.round%s.ps.length)%s.ps.length));
-    s.reserve??=0;
-    s.stalls??=Object.fromEntries(marketTypes.map(t=>[t,[]]));
-    for(const t of marketTypes)fillMarket(s,t);
-    s.marketType=marketTypes[0];s.market=s.stalls[s.marketType];
-    s.offerSeq??={contract:0,audit:0};
-    s.offers??={contract:nextOffer(s,'contract'),audit:nextOffer(s,'audit')};
-    s.turn=s.order[0];note(s,'新一轮市场开放')
+  const seat=s.turn,p=s.ps[seat];
+  if(s.phase==='auction'){
+    const au=s.auction;
+    if(a.t==='bid'){
+      const amt=a.amt==null?minBid(s):a.amt;
+      if(amt<minBid(s)||amt>p.cash)throw Error('出价无效');
+      au.high=seat;au.bid=amt;
+    }else if(a.t==='pass'){au.active=au.active.filter(i=>i!==seat);au.out.push(seat)}
+    else throw Error('拍卖阶段只能出价或放弃');
+    advanceAuction(s);return s;
   }
-  const who=(p)=>firms[p.f][0];
-  const elite=a=>a.type==='人才'&&Math.max(a.eng,a.res,a.guard)>=4;
-  const discount=(s,p,k)=>p.rep&&elite(asset(k))?s.c.discount:0;
-  const slots=p=>p.capacity+p.lease-p.jobs.reduce((n,j)=>n+j.units,0);
-  function points(s,i,n){const p=s.ps[i];p.score+=n;if(p.score>=s.c.goal&&!s.first.includes(i))s.first.push(i)}
-  function risk(p){const gap=Math.max(0,p.cap-p.safe);return {gap,doom:gap>=3?Math.min(4,Math.floor(gap/3)):0,bad:Math.min(12,5+gap),good:4}}
-  function frontier(s){return s.ps.reduce((best,p,i)=>p.cap>s.ps[best].cap||p.cap===s.ps[best].cap&&p.safe<s.ps[best].safe?i:best,0)}
-  function options(s){
-    if(s.end)return [];const p=s.ps[s.turn],a=s.auction,opts=[];
-    function add(id,label,detail=''){opts.push({id,label,detail})}
-    if(s.phase===0){
-      if(a){if(p.cash+discount(s,p,a.k)>a.bid)add('bid','加价至 '+(a.bid+1),'中标后付款');add('pass','退出本场竞价')}
-      else {for(const k of s.market)if(p.cash+discount(s,p,k)>=asset(k).cost)add('lot'+k,asset(k).name,asset(k).type+' · '+asset(k).cost+' 起拍');add('skip','结束本市场采购','保留资金')}
-    }else if(s.phase===1){
-      const routes=[...new Set(p.hand.filter(id=>isTraining(id)))];
-      if(p.hand.includes('open'))s.ps.forEach((q,i)=>{if(q.open>p.cap)routes.push('reuse'+i)});
-      if(p.cash>=2)for(const route of routes){
-        for(const staff of p.staff.filter(t=>!p.jobs.some(j=>j.staff===t))){
-          for(let units=1;units<=Math.min(slots(p),4);units++){
-            for(const quality of new Set(p.samples)){
-              const x=plan(p,route,staff,units,quality);
-              add([route,staff,units,quality].join(':'),cardNames[route]||'开源衍生训练',
-                (asset(staff)||junior).name+' · '+units+' 算力 · '+quality+'★ · '+x.rounds+' 轮 · 能力 +'+x.low+'–'+x.high+' / 对齐 +'+x.safety);
-            }
-          }
-        }
+  if(s.phase==='ops'){
+    let title,detail='',extra=0;
+    if(a.t==='train'){
+      const x=plan(s,seat,a.team||[],a.compute||[],a.data);
+      if(!x.valid)throw Error('训练配置无效：'+x.why);
+      p.cash-=x.cost;p.data=p.data.filter(d=>d.id!==a.data);
+      p.jobs.push({team:a.team.slice(),compute:a.compute.slice(),plan:x,left:x.rounds,red:0});
+      title='开训';detail=a.team.length+' 人 · 算力 '+x.C+' · '+x.q+'★ · '+x.rounds+' 轮';
+    }else if(a.t==='card'){
+      if(!canPlay(s,seat,a.card))throw Error('不能打出 '+a.card);
+      p.cash-=CARDS[a.card].cost;p.hand.splice(p.hand.indexOf(a.card),1);p.discard.push(a.card);
+      title=CARDS[a.card].name;
+      switch(a.card){
+        case 'align':p.model.safe+=2;break;
+        case 'redteam':p.jobs.reduce((b,j)=>j.left<b.left?j:b).red+=3;break;
+        case 'market':p.promo+=4;break;
+        case 'fund':p.cash+=4;break;
+        case 'hunt':draw(s,p,2);break;
+        case 'review':draw(s,p,1);extra=1;break;
+        case 'crunch':p.jobs.reduce((b,j)=>j.left>b.left?j:b).left--;break;
+        case 'cloud':p.cloud+=3;break;
+        case 'paper':p.agi+=4;break;
+        case 'clean':p.data.reduce((b,d)=>d.q<b.q?d:b).q++;break;
       }
-      if(p.cash>=2)add('rent','租用基础算力','2 资金 · 可开 '+(p.f===11?2:1)+' 个训练位');
-      if(p.cash>=1)add('align','模型对齐','1 资金 · 对齐 +2');
-      if(p.cash>=2)add('marketing','市场营销','2 资金 · 部署时市占 +'+(p.f===9?4:2)+' 点');
-      add('finance','融资','资金 +4');
-      if(!p.contract)for(const [id,c] of Object.entries(s.offers)){
-        if(c)add(id,c.name,c.term+' 轮内达到能力 '+c.cap+' / 对齐 '+c.safe+' · 资金 +'+c.money+' / AGI +'+c.points);
-      }
-      if(p.cap>p.open)add('open','开源当前模型','开放能力 '+p.cap+' · 被采用时获得 '+(p.f===8?6:3)+' 分');
+    }else if(a.t==='sell'){
+      const k=p.hand.indexOf(a.card);if(k<0)throw Error('手里没有这张牌');
+      p.hand.splice(k,1);p.discard.push(a.card);p.cash+=C.sell;title='变卖';detail=CARDS[a.card].name;
+    }else if(a.t==='contract'){
+      const k=s.offers[a.i];if(!k||p.contract)throw Error('不能签约');
+      p.contract={...k,due:s.round+k.term-1};s.offers[a.i]=null;title='签约';detail=k.name;
+    }else if(a.t==='end'){title='收手'}
+    else throw Error('操作阶段无此行动');
+    s.plays.push({seat,t:a.t,card:a.card,title,detail});
+    note(s,who(s,seat)+' · '+title+(detail?' · '+detail:''));
+    p.ap=a.t==='end'?0:Math.max(0,p.ap-1+extra);
+    endAction(s,seat);return s;
+  }
+  if(s.phase==='deploy'){
+    if(a.t!=='deploy')throw Error('部署阶段只能发布或雪藏');
+    for(const [id,name] of Object.entries(a.names||{})){
+      const m=p.shelf.find(m=>m.id===+id),clean=String(name||'').trim().slice(0,18);if(m&&clean)m.name=clean;
+    }
+    if(a.pick!=null){const m=p.shelf.find(m=>m.id===a.pick);if(!m)throw Error('没有这个模型');publish(s,seat,m);s.launches.push({seat,name:m.name,cap:m.cap,safe:m.safe})}
+    else s.launches.push({seat,name:null});
+    // 候选架最多留 3 个能力最高的模型。
+    p.shelf.sort((x,y)=>y.cap-x.cap);p.shelf.length=Math.min(p.shelf.length,3);
+    nextDeploy(s);return s;
+  }
+  throw Error('对局已结束');
+}
 
-      if(!s.policy&&p.cash>=2)add('lobby','游说安全采购','2 资金 · 本轮对齐达标的公司收入 +3');
-      if(p.cap>=s.c.researchTarget+s.science&&p.cash>=3)add('research','攻坚科研难题','3 资金 · 首破 +'+s.c.breakthrough+' 分，人才提高成功率');
-    }else if(s.phase===2){
-      p.ready.forEach((v,i)=>{if(v.cap>p.cap||v.safe>p.safe)add('deploy'+i,'发布能力 '+v.cap+' 的模型','对齐 '+v.safe+' · 取代已部署模型')});
-      add('hold',p.ready.length?'保留成果，结束部署':'完成部署','未发布成果可存至下轮')
-    }else add('settle','结算本轮','发放收入、兑现合同、掷事件骰');
-    if(s.phase!==1)return opts;
-    const hand=new Set(p.hand);
-    const available=opts.filter(o=>hand.has(o.id.startsWith('reuse')?'open':kind(o.id)));
-    for(const card of hand){
-      if(card!=='finance')available.push({id:'fund_'+card,label:cardNames[card],detail:'转作融资 · 资金 +4'});
-    }
-    available.push({id:'skipAction',label:'放弃本次行动',detail:'消耗 1 个行动点，保留手牌'});
-    return available;
-  }
-  function procurement(s){
-    const i=s.order.find(i=>s.ps[i].eligible);if(i!==undefined&&s.market.length){s.turn=i;return}
-    const next=marketTypes[marketTypes.indexOf(s.marketType)+1];
-    if(next){
-      s.marketType=next;s.market=s.stalls[next];s.ps.forEach(p=>{p.eligible=true});
-      s.turn=s.order[0];note(s,next+'市场开拍');return;
-    }
-    s.phase=1;s.turn=s.order[0]
-  }
-  function transfer(s,p,amount,reason){
-    if(!amount)return;
-    const before=p.cash;
-    p.cash+=amount;
-    s.events.cash.push({seat:s.ps.indexOf(p),before,after:p.cash,amount,reason});
-  }
-  function bidTurn(s){
-    const a=s.auction;const candidates=a.active.filter(i=>i!==a.high&&s.ps[i].cash+discount(s,s.ps[i],a.k)>a.bid);
-    if(candidates.length){s.turn=candidates.sort((a,b)=>((a-s.turn-1+s.ps.length)%s.ps.length)-((b-s.turn-1+s.ps.length)%s.ps.length))[0];return}
-    const p=s.ps[a.high],item=asset(a.k),cost=a.bid-discount(s,p,a.k);
-    transfer(s,p,-cost,'竞拍付款');
-    const sale={seat:a.high,k:a.k,bid:a.bid,paid:cost,round:s.round};
-    p.purchases.push({...sale});
-    s.events.sale=sale;s.lastSale=sale;p.eligible=false;
-    if(item.type==='人才'){p.staff.push(a.k);p.talent++;if(discount(s,p,a.k))p.rep=false}else if(item.type==='算力')p.capacity+=item.units;else {p.samples.push(item.quality);p.data=p.samples.length};
-    note(s,who(p)+'以 '+cost+' 拍得'+item.name);s.market.splice(s.market.indexOf(a.k),1);s.stalls[s.marketType]=s.market;fillMarket(s,s.marketType,a.k);s.auction=null;procurement(s)
-  }
-  function deployPhase(s){
-    s.phase=2;s.turn=s.order[0];
-    for(const p of s.ps){for(const j of p.jobs.filter(j=>j.due<=s.round)){
-      const roll=1+Math.floor(random(s)*6);
-      const gain=Math.max(1,Math.floor((roll+j.quality+j.res+j.bonus)/3));
-      const model={cap:j.base+gain,safe:j.baseSafe+j.safety,roll,gain};
-      p.ready.push(model);
-      note(s,who(p)+'完成'+j.name+'：D6='+roll+'，能力 +'+gain+' → '+model.cap+'，对齐 '+model.safe);
+// ---------- 电脑对手 ----------
 
-    }p.jobs=p.jobs.filter(j=>j.due>s.round)}
+function lotValue(p,lot){
+  let v=lot.cost;
+  if(lot.kind==='talent'){const t=talent(lot.id);v+=(p.talents.length<3?2:0)+(Math.max(t.eng,t.res,t.safe)>=4?1:0)}
+  else if(lot.kind==='compute'){const tot=p.compute.reduce((n,c)=>n+c.v,0);v+=tot<6+p.share/5?2:0}
+  else v+=p.data.filter(d=>d.q>1).length<1?2:0;
+  return Math.min(v,p.cash-3);
+}
+function bot(s){
+  if(s.phase==='settle')return {t:'next'};
+  const seat=s.turn,p=s.ps[seat];
+  if(s.phase==='auction'){
+    const need=minBid(s);
+    return need<=lotValue(p,s.lots[s.lotIdx])?{t:'bid',amt:need}:{t:'pass'};
   }
-  function settle(s){
+  if(s.phase==='deploy'){
+    const best=p.shelf.reduce((b,m)=>!b||m.cap>b.cap?m:b,null),cur=p.model;
+    if(!cur||best.cap>cur.cap)return {t:'deploy',pick:best.id};
+    const safer=p.shelf.find(m=>m.cap>=cur.cap&&m.safe>cur.safe);
+    return {t:'deploy',pick:safer?safer.id:null};
+  }
+  const can=c=>canPlay(s,seat,c);
+  const gap=p.model?p.model.cap-p.model.safe:0;
+  if(can('align')&&gap>=3)return {t:'card',card:'align'};
+  if(can('paper'))return {t:'card',card:'paper'};
+  const ft=freeTalents(p);
+  if(ft.length&&p.data.length&&p.cash>=C.trainFee&&p.jobs.length<2){
+    const sum=t=>{const x=talent(t);return x.eng+x.res+x.safe};
+    const team=ft.slice().sort((a,b)=>sum(b)-sum(a)).slice(0,Math.min(4,Math.floor(p.cash/C.trainFee)));
+    const data=p.data.reduce((b,d)=>d.q>b.q?d:b);
+    // 留够服务当前市占的推理算力，其余投入训练。
+    const fc=freeCompute(p).sort((a,b)=>a.v-b.v),need=Math.ceil(p.share/C.serve);
+    let kept=0;const train=[];
+    for(const c of fc){if(kept<need&&kept+c.v<=need+2)kept+=c.v;else train.push(c.id)}
+    if(!train.length&&fc.length&&!p.model)train.push(fc[fc.length-1].id);
+    return {t:'train',team,compute:train,data:data.id};
+  }
+  if(!p.contract&&p.model){
+    const i=s.offers.findIndex(k=>k&&k.cap<=p.model.cap+(p.jobs.length?3:0)&&k.safe<=p.model.safe+1);
+    if(i>=0)return {t:'contract',i};
+  }
+  const want={fund:p.cash<7,cloud:p.share>capacity(p)*C.serve,align:gap>=2};
+  for(const c of ['fund','crunch','redteam','market','cloud','hunt','review','clean','align'])if(can(c)&&want[c]!==false)return {t:'card',card:c};
+  if(p.cash<4&&p.hand.length)return {t:'sell',card:p.hand[0]};
+  return {t:'end'};
+}
 
-    s.ps.forEach((p,i)=>{transfer(s,p,2+Math.floor(p.share/8),'经营收入');if(s.policy&&p.safe>=p.cap)transfer(s,p,3,'安全采购补贴');
-      if(p.contract){const c=p.contract;if(p.cap>=c.cap&&p.safe>=c.safe){transfer(s,p,c.money,'合同回款');points(s,i,c.points);p.contract=null;note(s,who(p)+'交付企业合同，收入 +'+c.money+'、得分 +'+c.points)}
-      else if(c.due<=s.round){p.contract=null;note(s,who(p)+'的合同到期')}}
-    });
-    const lead=frontier(s),p=s.ps[lead],r=risk(p),d=1+Math.floor(random(s)*20);
-    const event=d<=r.doom?'失控 · 全人类灭绝':d<=r.doom+r.bad?'信任危机 · 前沿公司损失 3 资金':d>20-r.good?'科研外溢 · 全体获得 2 资金':'平稳运行';
-    note(s,who(p)+'触发事件，D20 = '+d+'，'+event);
-    if(d<=r.doom){s.end={type:'doom'};return}
-    if(d<=r.doom+r.bad)transfer(s,p,-Math.min(p.cash,3),'信任危机');else if(d>20-r.good)s.ps.forEach(q=>transfer(s,q,2,'科研外溢'));
-    if(s.first.length){s.end={type:'win',winner:s.first[0]};return}
-    s.policy=0;start(s)
-  }
-  function resolve(s,id){
-    const opt=options(s).find(o=>o.id===id);if(!opt)throw Error('非法行动 '+id);
-    const p=s.ps[s.turn],i=s.turn;
-    if(s.phase===0){if(id==='skip'){p.eligible=false;procurement(s);return}
-      if(id.startsWith('lot')){const k=+id.slice(3);s.auction={k,high:i,bid:asset(k).cost,active:s.order.filter(n=>s.ps[n].eligible)}}
-      else if(id==='bid'){s.auction.high=i;s.auction.bid++}else s.auction.active=s.auction.active.filter(n=>n!==i);
-      bidTurn(s);return}
-    if(s.phase===3){settle(s);return}
-    if(s.phase===2){
-      if(id!=='hold'){const v=p.ready[+id.slice(6)],delta=Math.max(0,v.cap-p.cap);p.cap=v.cap;p.safe=v.safe;p.version++;p.ready.splice(+id.slice(6),1);points(s,i,delta*s.c.publication);
-        for(let m=4;m<=v.cap;m+=4)if(!s.milestones.includes(m)){s.milestones.push(m);points(s,i,s.c.milestone);note(s,who(p)+'首达能力 '+m)}
-        note(s,who(p)+'发布能力 '+v.cap+' 的模型')}
-      const next=s.order.indexOf(i)+1;if(next===s.order.length){allocateMarket(s);s.phase=3;s.turn=0}else s.turn=s.order[next];return
-    }
-    const used=id.startsWith('fund_')?id.slice(5):id.startsWith('reuse')?'open':kind(id);
-    if(id!=='skipAction'){
-      p.hand.splice(p.hand.indexOf(used),1);
-      p.discard.push(used);
-    }
-    note(s,who(p)+' · '+opt.label);
-    if(id.startsWith('fund_'))id='finance';
-    if(isTraining(kind(id))){
-      const [route,t,u,q]=id.split(':');
-      const x=plan(p,route,+t,+u,+q);
-      const reuse=route.startsWith('reuse'),base=reuse?s.ps[+route.slice(5)].open:p.cap;
-      if(reuse){const author=+route.slice(5);points(s,author,s.ps[author].f===8?6:3)}
-      p.samples.splice(p.samples.indexOf(+q),1);
-      const purchased=p.purchases.find(receipt=>!receipt.used&&asset(receipt.k).quality===+q);
-      if(purchased)purchased.used=true;
-      p.data=p.samples.length;transfer(s,p,-2,'开训');
-      p.jobs.push({...x,name:opt.label,base,baseSafe:p.safe,start:s.round,due:s.round+x.rounds-1});
-    }else switch(id){
-      case 'rent':transfer(s,p,-2,'算力时租');p.lease+=p.f===11?2:1;break;
-      case 'align':transfer(s,p,-1,'安全评测');p.safe+=2;break;
-      case 'marketing':transfer(s,p,-2,'市场营销');p.promo+=p.f===9?4:2;break;
-      case 'finance':transfer(s,p,4,'融资到账');break;
-      case 'contract':case 'audit':p.contract={...s.offers[id],due:s.round+s.offers[id].term-1};s.offers[id]=nextOffer(s,id);break;
-      case 'open':p.open=p.cap;break;
-      case 'lobby':transfer(s,p,-2,'采购听证');s.policy=1;break;
-      case 'research':{transfer(s,p,-3,'科研投入');const roll=1+Math.floor(random(s)*6);if(roll>=Math.max(2,5-Math.max(...p.staff.map(t=>(asset(t)||junior).res)))){points(s,i,s.c.breakthrough);s.science+=2;note(s,'科研首破！+'+s.c.breakthrough+' AGI')}else note(s,'科研未突破，骰 '+roll);break}
-    }
-    p.ap--;const next=s.order[(s.order.indexOf(i)+1)%s.order.length];if(s.ps[next].ap)s.turn=next;else deployPhase(s)
-  }
-  function apply(s,id){
-    const seat=s.turn,p=s.ps[seat],option=options(s).find(o=>o.id===id);
-    if(!option)throw Error('非法行动 '+id);
-    const before={cash:p.cash,score:p.score,safe:p.safe,cap:p.cap,share:p.share};
-    const round=s.round,phase=s.phase,oldAuction=s.auction?.k;
-    s.events={cash:[],sale:null};
-    resolve(s,id);
-    const changes=[];
-    for(const [key,label] of Object.entries({cash:'资金',score:'AGI',safe:'对齐',cap:'能力',share:'市占率'})){
-      const delta=p[key]-before[key];
-      if(delta)changes.push(label+' '+(delta>0?'+':'')+delta);
-    }
-    let effect=changes.join(' · ') || option.detail || option.label;
-    if(phase===0&&s.auction)effect=who(s.ps[s.auction.high])+' 领价 '+s.auction.bid;
-    if(phase===0&&!s.auction&&id!=='skip')effect=s.log.find(v=>v.includes('拍得'))||effect;
-    if(isTraining(kind(id)))effect=option.detail;
-    if(id==='research')effect=s.log.find(v=>/科研首破|科研未突破/.test(v))||effect;
-    if(phase===1&&id.startsWith('fund_'))effect='转作融资 · '+effect;
-    if(phase===3)effect=s.log.find(v=>v.includes('触发事件'))||effect;
-    const title=phase===1?(id.startsWith('reuse')?option.label:cardNames[kind(id.replace('fund_',''))]||option.label):option.label;
-    s.plays??=[];
-    s.plays.unshift({seat,round,phase,id,title,effect,detail:option.detail,lot:oldAuction,sale:s.events.sale,transactions:s.events.cash});
-    s.plays.length=Math.min(48,s.plays.length);
-    return s.events;
-  }
-  function bot(s){
-    const p=s.ps[s.turn],opts=options(s),noise=o=>((Math.imul(s.rng^(s.round*31+p.f*119+o.id.split('').reduce((n,c)=>n*31+c.charCodeAt(0)|0,0)),2654435761)>>>0)%100)/100;
-    function weight(o){const id=o.id.startsWith('fund_')?'finance':kind(o.id);if(id==='skipAction')return -10;if(id==='bid')return s.auction.bid<Math.min(p.cash-1,asset(s.auction.k).cost+2)?4:-1;
-      if(id.startsWith('lot'))return p.cash<4? -1:2+(asset(+id.slice(3)).type==='人才'&&p.talent<1?2:0);
-      if(id.startsWith('deploy'))return 20+p.ready[+id.slice(6)].cap;if(isTraining(id)){
-        const [,t,u,q]=o.id.split(':').map(Number);
-        const x=plan(p,id,t,u,q);
-        return (p.jobs.length?2:8)+x.high*.25-x.rounds*.5+(id.startsWith('reuse')?2:0);
-      }
-      return ({align:p.cap-p.safe>=2?10:p.contract&&p.safe<p.contract.safe?8:1,hybrid:p.jobs.length?1:8,scale:p.jobs.length?1:6,train:p.jobs.length?0:6,tune:p.jobs.length?1:7,research:8,contract:5,finance:p.cash<3?9:0,marketing:2,open:2,rent:0,lobby:1})[id]??0}
-    return opts.reduce((a,b)=>weight(b)+noise(b)>weight(a)+noise(a)?b:a).id
-  }
-  return {create,restore,apply,options,bot,cardNames,plan,junior,asset,elite,marketTypes,allocateMarket,kind,isTraining,firms,assets,phases,defaults,risk,frontier,slots}
-})();
-if(typeof module!=='undefined')module.exports=Rules;
+const Rules={create,apply,bot,plan,canPlay,minBid,frontier,ranks,freeTalents,freeCompute,capacity,doomFaces,talent,lotName,
+  FIRMS,TALENTS,CARDS,C,PHASES,EVENTS};
+if(typeof module!=='undefined'&&module.exports)module.exports=Rules;else this.Rules=Rules;
+}).call(typeof window!=='undefined'?window:globalThis);

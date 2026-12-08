@@ -1,169 +1,109 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const rules = require('./engine.js');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const R=require('./engine.js');
 
-test('声望抵扣实际付款，公开报价仍需由对手超过', () => {
-  const s = rules.create([0, 1], 42);
-  s.turn = 0;
-  s.market = [0];
-  rules.apply(s, 'lot0');
-  assert.equal(s.auction.bid, 4);
-  rules.apply(s, 'pass');
-  assert.equal(s.ps[0].cash, rules.defaults.cash-1);
-  assert.equal(s.ps[0].talent, 1);
-  assert.equal(s.ps[0].rep, false);
-});
+// 全员放弃拍卖，直接进入操作阶段。
+function toOps(s){while(s.phase==='auction')R.apply(s,{t:'pass'});return s}
+// 跳到部署阶段末尾：下一次 apply 发布或雪藏后立即结算。
+function lastDeploy(s,seat){s.phase='deploy';s.deployQueue=[];s.turn=seat;return s}
 
-test('结算时灭世优先于已经越过的胜利线', () => {
-  const s = rules.create([0, 1]);
-  s.phase = 3;
-  s.first = [0];
-  s.ps[0].score = 100;
-  s.ps[0].cap = 10;
-  s.rng = 1972; // The next D20 rolls 1.
-  rules.apply(s, 'settle');
-  assert.equal(s.end.type, 'doom');
+test('算力投入训练不设上限：越多工期越短、增幅越高；没投入的算力是推理容量', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const p=s.ps[s.turn];
+  p.compute=[1,2,3,4,5,6].map(v=>({id:900+v,v,suit:'♠'}));
+  const d=p.data[0].id;
+  const slow=R.plan(s,s.turn,[-1],[901],d), fast=R.plan(s,s.turn,[-1],[901,902,903,904,905,906],d);
+  assert.ok(fast.valid&&fast.C===21);
+  assert.ok(fast.rounds<slow.rounds);
+  assert.ok(fast.gains[3]>slow.gains[3]);
+  assert.equal(R.capacity(p),21);
+  R.apply(s,{t:'train',team:[-1],compute:[904,905,906],data:d});
+  assert.equal(R.capacity(p),6);
 });
 
-test('序列化恢复后，同一种子产生相同的完整对局', () => {
-  const s = rules.create([2, 0, 3], 91);
-  for (let i=0; i<10; i++) rules.apply(s, rules.bot(s));
-  const copy = JSON.parse(JSON.stringify(s));
-  for (const game of [s,copy]) {
-    while (!game.end && game.round < 101) {
-      rules.apply(game, rules.bot(game));
-      for(const player of game.ps) assert.ok(player.cash>=0 && player.data>=0 && player.ap>=0);
-    }
-    assert.ok(game.end);
-  }
-  assert.deepEqual(copy,s);
+test('推理容量限制收入：每点服务 5 市占，没服务到的市占流失一半', ()=>{
+  const s=lastDeploy(R.create([1,0],5,{humans:[0,1]}),0);
+  const p=s.ps[0];p.model={id:1,name:'x',cap:1,safe:1};p.share=30;p.compute=[{id:1,v:2,suit:'♠'}];
+  R.apply(s,{t:'deploy',pick:null});
+  const row=s.report.rows[0];
+  assert.equal(row.capacity,2);
+  assert.equal(row.served,10);
+  assert.equal(row.income,R.C.income+2);
+  assert.ok(row.lost>=10);
 });
 
-test('经营出牌会消耗所选牌并向所有席位公开结果',()=>{
-  const s=rules.create([0,2],29);
-  while(s.phase===0)rules.apply(s,'skip');
-  const p=s.ps[s.turn], seat=s.turn, before=p.cash;
-  assert.equal(p.hand.length,5);
-  rules.apply(s,'fund_align');
-  assert.equal(p.cash,before+4);
-  assert.equal(p.hand.length,4);
-  assert.ok(!p.hand.includes('align'));
-  assert.equal(s.plays[0].seat,seat);
-  assert.equal(s.plays[0].title,'安全评测');
-  assert.match(s.plays[0].effect,/资金 \+4/);
+test('抽牌牌：猎头名单抽 2 张', ()=>{
+  const s=toOps(R.create([1,0],3,{humans:[0,1]}));
+  const p=s.ps[s.turn];p.hand=['hunt'];
+  R.apply(s,{t:'card',card:'hunt'});
+  assert.equal(p.hand.length,2);
 });
 
-test('同一训练路线锁定三项投入，完工按保存的配置掷骰',()=>{
-  const s=rules.create([0,2],51);
-  while(s.phase===0)rules.apply(s,'skip');
-  const seat=s.turn,p=s.ps[seat];
-  p.staff.push(1);p.samples.push(3);p.capacity=4;p.hand=['train','finance','align'];
-  const old=p.cash,round=s.round;
-  rules.apply(s,'train:1:4:3');
-  assert.equal(p.cash,old-2);assert.equal(p.samples.includes(3),false);
-  assert.equal(p.jobs[0].due,round);assert.equal(rules.slots(p),0);
-  while(s.phase===1)rules.apply(s,rules.bot(s));
-  assert.equal(p.jobs.length,0);assert.equal(rules.slots(p),4);
-  const model=p.ready[0];
-  assert.ok(model.roll>=1&&model.roll<=6);
-  assert.equal(model.cap,1+Math.floor((model.roll+3+4)/3));assert.equal(model.safe,2);
+test('每张行动牌都写明费用、条件、效果、时机', ()=>{
+  for(const c of Object.values(R.CARDS))for(const k of ['name','cost','need','effect','when'])assert.notEqual(c[k],undefined);
 });
-test('工程缩短工期、安全增加对齐；新公司从零市占开始',()=>{
-  const s=rules.create([0,1,2,3],13);
-  assert.deepEqual(s.ps.map(p=>p.share),[0,0,0,0]);
-  assert.ok(rules.plan(s.ps[0],'scale',0,1,3).rounds<rules.plan(s.ps[0],'scale',1,1,3).rounds);
-  assert.ok(rules.plan(s.ps[0],'train',2,1,3).safety>rules.plan(s.ps[0],'train',0,1,3).safety);
-  s.ps.forEach((p,i)=>{p.cap=4-i;p.safe=i+1});s.ps[2].promo=2;
-  rules.allocateMarket(s);assert.deepEqual(s.ps.map(p=>p.share),[5,4,6,4]);
-  for(let n=0;n<40;n++)rules.allocateMarket(s);
-  assert.equal(s.ps.reduce((sum,p)=>sum+p.share,0),100);
+
+test('多人组队：人越多开训越贵，最多 4 人，工程+研究搭配加成', ()=>{
+  const s=toOps(R.create([1,0],9,{humans:[0,1]}));
+  const p=s.ps[s.turn];p.talents=[-1,0,1,2,3];p.cash=20;
+  const d=p.data[0].id;
+  const solo=R.plan(s,s.turn,[1],[],d), duo=R.plan(s,s.turn,[0,1],[],d);
+  assert.equal(solo.cost,2);assert.equal(duo.cost,4);
+  assert.ok(duo.combos.includes('ER'));
+  assert.ok(duo.rounds<solo.rounds);
+  assert.equal(R.plan(s,s.turn,[-1,0,1,2,3],[],d).valid,false);
 });
-test('部署轮转完毕后才增长市占，营销奖励仅兑现一次',()=>{
-  const s=rules.create([0,2],55);
-  s.phase=2;s.turn=s.order[0];s.ps[0].promo=2;
-  rules.apply(s,'hold');assert.equal(s.ps[0].share,0);
-  rules.apply(s,'hold');assert.equal(s.phase,3);
-  assert.deepEqual(s.ps.map(p=>p.share),[10,8]);assert.equal(s.ps[0].promo,0);
+
+test('玩家可以给模型起名，发布后按能力增量得 AGI', ()=>{
+  const s=lastDeploy(R.create([1,0],2,{humans:[0,1]}),0);
+  const p=s.ps[0];p.shelf=[{id:77,name:'GPT 1',cap:4,safe:2}];
+  R.apply(s,{t:'deploy',pick:77,names:{77:'百川归海'}});
+  assert.equal(p.model.name,'百川归海');
+  assert.ok(p.agi>=4*R.C.publish);
 });
-test('每轮三个市场各开一次，中标即时补足四张并重置下一市场资格',()=>{
-  const s=rules.create([0,2],301);
-  s.ps.forEach(p=>p.cash=100);
-  const winner=s.turn;
-  for(const type of rules.marketTypes){
-    assert.equal(s.marketType,type);assert.equal(s.market.length,4);
-    assert.ok(s.ps.every(p=>p.eligible));
-    const k=s.market[0],stock=s.market.slice();
-    rules.apply(s,'lot'+k);rules.apply(s,'pass');
-    assert.equal(s.market.length,4);assert.ok(s.market.every(id=>rules.asset(id).type===type));
-    assert.deepEqual(s.market.filter(id=>stock.includes(id)).length,3);
-    assert.ok(!s.ps[winner].eligible);rules.apply(s,'skip');
-  }
-  assert.equal(s.phase,1);
+
+test('拍卖状态：最高价、出价者、轮到谁、谁已退出都在状态里', ()=>{
+  const s=R.create([1,0,2],4,{humans:[0,1,2]});
+  const first=s.turn,lot=s.lots[s.lotIdx];
+  R.apply(s,{t:'bid'});
+  assert.equal(s.auction.high,first);assert.equal(s.auction.bid,lot.cost);
+  assert.notEqual(s.turn,first);
+  const second=s.turn;R.apply(s,{t:'pass'});
+  assert.ok(s.auction.out.includes(second));
 });
-test('可以放弃并保留牌，下一轮准确抽二张；签约仅替换选中的合同',()=>{
-  const s=rules.create([0,3],13);
-  while(s.phase===0)rules.apply(s,'skip');
-  const p=s.ps[s.turn],next=p.hand.slice();
-  rules.apply(s,'skipAction');assert.deepEqual(p.hand,next);assert.equal(p.ap,2);
-  const q=s.ps[s.turn];q.hand[0]='contract';const previous={...s.offers};
-  rules.apply(s,'contract');assert.equal(q.contract.name,previous.contract.name);
-  assert.notEqual(s.offers.contract.name,previous.contract.name);assert.equal(s.offers.audit,previous.audit);
-  while(s.phase===1)rules.apply(s,'skipAction');
-  while(s.phase===2)rules.apply(s,'hold');
-  rules.apply(s,'settle');assert.deepEqual(p.hand.slice(0,5),next);assert.equal(p.hand.length,7);
+
+test('灭世骰面：2 人局从差距 3 起，3–4 人局从差距 4 起，最多 8 面', ()=>{
+  const two=R.create([1,0],1),four=R.create([1,0,2,3],1);
+  assert.deepEqual([2,3,4,20].map(g=>R.doomFaces(two,g)),[0,1,2,8]);
+  assert.deepEqual([3,4,5,20].map(g=>R.doomFaces(four,g)),[0,1,2,8]);
 });
-test('扩展公司可组合开局，加成会进入训练、租赁和市占结算',()=>{
-  const s=rules.create([7,9,10,11],17);
-  const a=rules.plan(s.ps[0],'train',-1,1,1),b=rules.plan(s.ps[1],'train',-1,1,1);
-  assert.equal(a.res,b.res+1);
-  assert.ok(rules.plan(s.ps[2],'train',-1,1,1).rounds<b.rounds);
-  while(s.phase===0)rules.apply(s,'skip');
-  const marketing=s.ps[1],rent=s.ps[3];s.turn=1;marketing.hand[0]='marketing';rules.apply(s,'marketing');assert.equal(marketing.promo,4);
-  s.turn=3;rent.hand[0]='rent';rules.apply(s,'rent');assert.equal(rent.lease,2);
+
+test('灭世优先于胜利', ()=>{
+  const s=lastDeploy(R.create([1,0],1,{humans:[0,1]}),0);
+  s.ps[0].agi=150;s.ps[0].model={id:1,name:'x',cap:30,safe:0};
+  // 找一个让下一次 D20 掷出 1 的随机数状态
+  for(let r=1;;r++){const x=(Math.imul(r,1664525)+1013904223)>>>0;if(Math.floor(x/4294967296*20)===0){s.rng=r;break}}
+  R.apply(s,{t:'deploy',pick:null});
+  assert.equal(s.end.type,'doom');
 });
-test('成交事件归属真正赢家，保留原始报价和实付，入库与钱款可恢复',()=>{
-  const s=rules.create([0,2],63);
-  s.turn=0;s.market=[0];s.stalls['人才']=s.market;
-  rules.apply(s,'lot0');
-  const ev=rules.apply(s,'pass');
-  assert.deepEqual(ev.sale,{seat:0,k:0,bid:4,paid:1,round:1});
-  assert.equal(ev.cash[0].seat,0);assert.equal(ev.cash[0].amount,-1);
-  assert.deepEqual(s.ps[0].purchases,[ev.sale]);assert.equal(s.ps[1].purchases.length,0);
-  assert.deepEqual(rules.restore(JSON.parse(JSON.stringify(s))).lastSale,ev.sale);
+
+test('英伟点子拍下算力少付 1', ()=>{
+  const s=R.create([11,9],7,{humans:[0,1]});
+  while(s.lots[s.lotIdx].kind!=='compute')R.apply(s,{t:'pass'});
+  const lot=s.lots[s.lotIdx],cash=s.ps[0].cash;
+  while(!lot.result)R.apply(s,s.turn===0?{t:'bid',amt:lot.cost}:{t:'pass'});
+  assert.equal(lot.result.price,lot.cost-1);
+  assert.equal(s.ps[0].cash,cash-lot.cost+1);
 });
-test('每笔结算独立记账，包括同一公司在一轮中的收入和支出',()=>{
-  const s=rules.create([1,0],123);
-  s.phase=3;s.turn=0;s.rng=1;
-  s.ps[0].contract={cap:1,safe:1,money:7,points:6,due:3};
-  const ev=rules.apply(s,'settle');
-  const ledger=ev.cash.filter(t=>t.seat===0);
-  assert.deepEqual(ledger.map(t=>t.amount),[2,7,-3]);
-  assert.equal(ledger.at(-1).after,s.ps[0].cash);
+
+test('千问鸭每 4 点服务市占得 1 AGI', ()=>{
+  const s=lastDeploy(R.create([9,1],7,{humans:[0,1]}),0);
+  const p=s.ps[0];p.model={id:1,name:'x',cap:1,safe:1};p.share=20;p.compute=[{id:1,v:6,suit:'♠'}];s.ps[1].share=0;
+  const agi=p.agi;R.apply(s,{t:'deploy',pick:null});
+  assert.equal(p.agi-agi,Math.floor(s.report.rows[0].served/4));
 });
-test('新六位人才入场、画像和外聘人才编号相互独立',()=>{
- const seen=new Set();
- for(let seed=10;seed<70;seed++){
-   const s=rules.create([0,1],seed);
-   for(const k of s.market)seen.add(rules.asset(k).portrait);
- }
- assert.equal(seen.size,12);
- assert.match(rules.asset(17).name,/外聘/);
- assert.equal(rules.asset(-1),undefined);
-});
-test('普通公司首轮可拍人才、算力、数据并用三件资源开启训练',()=>{
-  const s=rules.create([0,2],74);
-  const seat=s.turn,p=s.ps[seat];
-  for(const [type,k] of [['人才',-3],['算力',15],['数据',11]]){
-    const stock=s.stalls[type];
-    if(!stock.includes(k))stock[0]=k;
-    rules.apply(s,'lot'+k);rules.apply(s,'pass');rules.apply(s,'skip');
-  }
-  assert.equal(p.cash,3);
-  const train='train:-3:3:2';
-  assert.ok(rules.options(s).some(o=>o.id===train));
-  const {cash}=rules.apply(s,train);
-  assert.equal(cash[0].reason,'开训');assert.equal(p.cash,1);
-  assert.equal(p.purchases[2].used,true);
-  assert.deepEqual(p.samples,[1]);assert.equal(p.jobs[0].staff,-3);
-  assert.equal(rules.elite(rules.asset(-2)),true);assert.equal(rules.elite(rules.asset(-3)),false);
+
+test('同一种子同一行动序列可确定性重放，电脑对局都能结束', ()=>{
+  const run=()=>{const s=R.create([2,0,3],91,{humans:[]});while(s.phase!=='end')R.apply(s,R.bot(s));return JSON.stringify(s)};
+  assert.equal(run(),run());
 });
