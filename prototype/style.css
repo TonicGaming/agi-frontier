@@ -496,6 +496,7 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 .steps li.done{opacity:.7}
 .steps li.on{background:var(--ink);color:var(--card);box-shadow:var(--sh1)}
 .race{position:relative;min-width:0;height:54px;margin:0 22px}
+#band{overflow-x:clip}
 .rail0{position:absolute;left:0;right:0;bottom:14px;height:8px;border-radius:4px;background:var(--bg2);box-shadow:var(--in)}
 .rail0 .zone{position:absolute;left:80%;right:0;top:-3px;bottom:-3px;border-radius:0 5px 5px 0;background:repeating-linear-gradient(45deg,var(--turn) 0 4px,hsl(40 100% 70%) 4px 8px)}
 .rail0 .zone em{position:absolute;left:0;transform:translateX(-50%);top:14px;display:flex;align-items:center;gap:2px;font:700 10px/1 var(--body);color:hsl(30 80% 30%);white-space:nowrap}
@@ -934,7 +935,7 @@ dialog .jobs{margin-top:4px}
 
 /* ======================= 第五轮：找回第三轮的信息 ======================= */
 /* 各家小条（竞速轨下方）：行动顺序徽章 + 资金 / 市占 / 能力 / 对齐 / 在训 */
-.opps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:-6px}
+.opps{grid-column:1/-1;min-width:0;contain:inline-size;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:-6px}
 .oc{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1.5px var(--c),var(--sh1);font:600 var(--t-1)/1 var(--body);cursor:pointer;transition:box-shadow var(--d1) var(--ease)}
 .oc:hover{box-shadow:0 0 0 2px var(--c),var(--sh2)}
 .oc.turn{background:var(--turn-soft)}
@@ -969,7 +970,10 @@ dialog .jobs{margin-top:4px}
 .q .res{display:flex;align-items:center;gap:4px;justify-content:flex-end}
 .evchip em{font-style:normal;font-weight:600;opacity:.8;margin-right:4px}
 @media (max-width:700px),(max-height:520px){
-  .opps{gap:4px;margin-top:0}
+  .opps{gap:4px;margin-top:0;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:2px}
+  .oc{flex:none}
+  .mystat .jobs{overflow:hidden;contain:inline-size}
+  .mystat .job .jt span{max-width:9em}
   .oc{padding:2px 6px 2px 3px;gap:4px}
   .oc .kv em{display:none}
   .infwarn .note{display:none}
@@ -984,3 +988,12 @@ dialog .jobs{margin-top:4px}
   .mystat .jobs{display:grid}
   .dockr>.jobs{display:none}
 }
+.tok .wage{position:absolute;top:2px;right:2px;display:inline-flex;align-items:center;gap:1px;padding:0 3px;border-radius:5px;background:hsl(var(--h) 30% 97%/.9);font:700 9.5px/1.4 var(--display);color:var(--ink)}
+.tok .wage .i{font-size:9px}
+@media (max-width:700px),(max-height:520px){
+  .qg{flex-wrap:wrap;min-width:0;max-width:100%}
+  #stage{overflow-x:clip}
+}
+.seat .who b small{margin-left:4px}
+.oc .ocn{font:800 var(--t0)/1 var(--display);font-stretch:condensed;max-width:9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1100px),(max-height:520px){.oc .ocn{display:none}}

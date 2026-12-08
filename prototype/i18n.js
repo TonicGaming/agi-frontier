@@ -19,6 +19,7 @@ const T={
   'firm.minimess.name':['MiniMess','MiniMess'],'firm.minimess.en':['MiniMess','MiniMess'],'firm.minimess.cn':['稀碎科技','稀碎科技'],'firm.minimess.pre':['Mess','Mess'],'firm.minimess.perk':['每轮多抽 1 张牌、资金 +1','+1 card and +1 cash a round'],
   'firm.glum.name':['GLUM','GLUM'],'firm.glum.en':['GLUM','GLUM'],'firm.glum.cn':['智不谱','智不谱'],'firm.glum.pre':['GLUM','GLUM'],'firm.glum.perk':['攻关进度 +3，难题能力门槛 −3','Problems: +3 progress, −3 model need'],
   // ---------- 国家 ----------
+  'nat.us.short':['星条','Stars'],'nat.cn.short':['东方','East'],'nat.eu.short':['合规','Brussels'],
   'nat.us.name':['星条估值合众国','United States of Valuation'],'nat.us.perk':['每轮收入 +1','Income +1 a round'],
   'nat.cn.name':['东方算力共和国','People’s Republic of Compute'],'nat.cn.perk':['每轮多一份 1★ 数据','Extra 1★ data a round'],
   'nat.eu.name':['布鲁塞尔合规联盟','Brussels Compliance Union'],'nat.eu.perk':['训练对齐 +1','Training alignment +1'],
