@@ -103,14 +103,15 @@ const agiChip=x=>'<span class="ach '+(x.n<0?'neg':'')+'" title="'+esc(agiLabel(x
 // ---------- 顶部：轮次 · AGI 赛道 · 灭世风险 · 设置 ----------
 function track(){
   const g=R.C.goal,rk=R.ranks(s),acting=['auction','ops','deploy'].includes(s.phase)?s.turn:-1;
-  // 分数接近的标记错开到上一层，免得互相挡住。
-  const order=s.ps.map((_,i)=>i).sort((a,b)=>s.ps[a].agi-s.ps[b].agi),last=[],lane={};
-  for(const i of order){const v=s.ps[i].agi;let l=0;while(last[l]!=null&&v-last[l]<9)l++;last[l]=v;lane[i]=l}
-  const lanes=Math.max(...Object.values(lane))+1;
+  // 分数接近（差 < 9）的标记归成一簇，簇内横向排开（--dx 是相对真实位置的偏移，单位为标记宽），轨道高度不变。
+  // 簇在左端向右展开、在右端向左展开，中间则居中展开。
+  const order=s.ps.map((_,i)=>i).sort((a,b)=>s.ps[a].agi-s.ps[b].agi),groups=[],dx={};
+  for(const i of order){const g=groups[groups.length-1];if(g&&s.ps[i].agi-s.ps[g[g.length-1]].agi<9)g.push(i);else groups.push([i])}
+  for(const g of groups){const pos=s.ps[g[0]].agi*100/R.C.goal,k=g.length,base=pos<10?0:pos>90?-(k-1):-(k-1)/2;g.forEach((i,j)=>{dx[i]=base+j})}
   const ticks=[0,20,40,60,80,100].map(v=>'<i class="tick" style="left:'+v*100/g+'%"><em>'+v+'</em></i>').join('');
-  const mk=s.ps.map((p,i)=>'<div class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';left:'+Math.min(100,p.agi*100/g)+'%;--l:'+lane[i]+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'">'+
-    '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b></div>').join('');
-  return '<div class="race" style="--lanes:'+lanes+'" role="img" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+p.agi).join(', '))+'">'+
+  const mk=s.ps.map((p,i)=>'<button class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';left:'+Math.min(100,p.agi*100/g)+'%;--dx:'+dx[i]+'" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'" aria-label="'+esc(nm(i)+' · AGI '+p.agi)+'">'+
+    '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b>'+(p.jobs.length?'<i class="jdot" aria-hidden="true"></i>':'')+'</button>').join('');
+  return '<div class="race" role="group" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+p.agi).join(', '))+'">'+
     '<div class="rail0"><i class="zone" style="left:'+R.C.warn*100/g+'%" title="'+esc(L('tip.zone',{n:R.C.warn}))+'"><em>'+ic('crown')+R.C.warn+'</em></i>'+ticks+'</div>'+mk+'</div>';
 }
 function band(){
@@ -132,6 +133,36 @@ function obligations(p){
 function modelCard(m,f,cls=''){
   return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(mname(m)):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
 }
+// 在做的项目：训练与攻关。full 为真是自己（全部明细 + 放弃键）；对手只给公开信息：团队、算力总数、剩余轮数、攻关进度（数据星级和预测增幅不公开）。
+function jobsView(i,full){
+  const p=s.ps[i];if(!p.jobs.length)return '';
+  const faces=j=>'<span class="jfaces">'+j.team.map(t=>'<span title="'+esc(tname(t))+'">'+face(t)+'</span>').join('')+'</span>';
+  const csum=j=>j.compute.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean).reduce((n,c)=>n+c.v,0);
+  const bar=(a,b)=>'<span class="jbar"><i style="width:'+Math.min(100,Math.round(a*100/Math.max(1,b)))+'%"></i></span>';
+  return '<div class="jobs" aria-label="'+esc(L('ui.jobs'))+'">'+p.jobs.map(j=>{
+    if(j.kind==='prob'){
+      const left=Math.ceil((j.work-j.progress)/Math.max(1,j.rate)),myTurn=i===ME&&s.phase==='ops'&&s.turn===ME&&!pending&&!s.mini;
+      const w=myTurn?R.blockers(s,ME,{t:'abandon'}):[{k:'turn'}];
+      return '<div class="job prob" title="'+esc(pname(j.pid)+' · '+j.progress+'/'+j.work)+'"><b class="jt">'+ic('atom')+'<span>'+esc(pname(j.pid))+'</span></b>'+faces(j)+
+        kv('chip','',csum(j),'jc',L('lib.compute'))+bar(j.progress,j.work)+kv('ops','',j.progress+'/'+j.work,'',L('ui.progress'))+kv('clock','',left,'',L('ui.left'))+
+        (full?btn('x',L('ui.abandon'),'abandon',{cls:'sm',off:!myTurn||w.length>0,why:w,tip:L('act.abandon')}):'')+'</div>';
+    }
+    const done=j.plan.rounds-j.left;
+    return '<div class="job train" title="'+esc(L('ui.train'))+'"><b class="jt">'+ic('rocket')+'<span>'+L('ui.train')+'</span></b>'+faces(j)+
+      kv('chip','',csum(j),'jc',L('lib.compute'))+(full?kv('db','',j.plan.q+'★','jc',L('lib.data')):'')+bar(done,j.plan.rounds)+kv('clock','',j.left,'',L('ui.left'))+
+      (full?kv('bolt','','+'+j.plan.gains[0]+'–'+j.plan.gains[5],'cap',L('tip.capGain'))+kv('shield','','+'+(j.plan.align+j.red),'sf',L('tip.safeGain')):'')+'</div>';
+  }).join('')+'</div>';
+}
+function seatInfo(i){
+  const p=s.ps[i];
+  dialog(esc(nm(i)),logo(p.f)+flag(natOf(p.f)),modelCard(p.model,p.f)+'<p class="kvs">'+kv('coin',L('ui.cash'),p.cash)+kv('share',L('ui.share'),p.share+'%')+kv('crown','AGI',p.agi)+'</p>'+
+    (jobsView(i,i===ME)||'<p class="usage">'+ic('clock')+'—</p>'),'');
+}
+function abandonDlg(){
+  const j=s.ps[ME].jobs.find(j=>j.kind==='prob');if(!j)return;
+  dialog(esc(L('act.abandon')),ic('atom'),'<p><b>'+esc(pname(j.pid))+'</b></p><p class="kvs">'+kv('ops',L('ui.progress'),j.progress+'/'+j.work+' → 0','bad')+kv('ops',L('ui.ap'),'−1')+'</p><p>'+esc(L('ui.lost'))+'</p>',
+    btn('x',L('ui.abandon'),'abandonGo',{cls:'sm go'}));
+}
 function me(){
   const p=s.ps[ME],rk=R.ranks(s)[ME],lim=R.serveCap(p);
   const acting=['auction','ops','deploy'].includes(s.phase)&&s.turn===ME;
@@ -139,9 +170,9 @@ function me(){
     '<div class="who">'+logo(p.f)+'<b class="disp">'+esc(nm(ME))+'</b>'+flag(natOf(p.f))+'</div>'+
     '<div class="cashbig" title="'+esc(L('ui.cash'))+'">'+ic('coin')+'<em>'+L('ui.cash')+'</em><b>'+p.cash+'</b></div>'+
     '<div class="ms'+(p.share>lim?' bad':'')+'" title="'+esc(L('tip.shareLim',{n:R.C.serve}))+'">'+ic('share')+'<em>'+L('ui.share')+'</em><b>'+p.share+'%</b><small>/'+lim+'%</small></div>'+
-    '<div class="ms" title="'+esc('AGI / '+R.C.goal+' · #'+rk)+'">'+ic('crown')+'<em>AGI</em><b>'+p.agi+'</b><small>#'+rk+'</small></div>'+
+    '<div class="ms agi" title="'+esc('AGI / '+R.C.goal+' · #'+rk)+'">'+ic('crown')+'<em>AGI</em><b>'+p.agi+'</b><small>#'+rk+'</small></div>'+
     (p.contracts.length?'<div class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</div>':'')+
-    modelCard(p.model,p.f,'mine')+'</section>';
+    modelCard(p.model,p.f,'mine')+jobsView(ME,true)+'</section>';
 }
 // 资源库：人才库 / 算力库 / 数据库 / 市场分析。hl 是正在拍的那一类；live 为真时资源牌可拖进训练台。
 function libs(hl,live,market=true){
@@ -239,7 +270,7 @@ function sAuction(lot,a,seller){
     '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   let queue;
   if(resale)queue='<div class="qg"><div class="q now"><span class="ic">'+logo(s.ps[seller].f)+'</span><span class="res"><b>'+lot.card.v+'</b></span></div></div>';
-  else queue=['talent','compute','data'].map(kind=>'<div class="qg" title="'+esc(L('lib.'+kind))+'"><span class="qh">'+ic(KIND[kind])+'</span>'+s.lots.map((l,k)=>{
+  else queue=['talent','compute','data'].map(kind=>'<div class="qg" title="'+esc(L('lib.'+kind))+'"><span class="qh">'+ic(KIND[kind])+'<b>'+L('kind.'+kind)+'</b></span>'+s.lots.map((l,k)=>{
       if(l.kind!==kind)return '';
       const r=l.result,now=k===s.lotIdx;
       const thumb=l.kind==='talent'?face(l.id):l.kind==='compute'?'<b>'+l.card.v+'</b>':'<b class="star">'+l.q+'★</b>';
@@ -280,13 +311,13 @@ function rentPanel(){
 // 牌堆：最大的一张在最上面，角标是张数，旁边是总数；点开可移出单张。
 function pile(k,list,top,total){
   const SL=R.C.slot;
-  return '<div class="stackrow" data-drop="'+k+'">'+(list.length?'<button class="stack" data-act="stack" data-k="'+k+'" style="--n:'+list.length+'" title="'+esc(total)+'" aria-label="'+esc(L('ui.openPile')+' '+total)+'">'+top+'<span class="cnt">'+list.length+'/'+SL+'</span></button>':'<span class="well">'+ic('plus')+'</span>')+'<span class="total">'+total+'</span></div>';
+  return '<div class="stackrow" data-drop="'+k+'">'+(list.length?'<button class="stack'+(settle&&settle[0]===k?' landed':'')+'" data-act="stack" data-k="'+k+'" style="--n:'+list.length+'" title="'+esc(total)+'" aria-label="'+esc(L('ui.openPile')+' '+total)+'">'+top+'<span class="cnt">'+list.length+'/'+SL+'</span></button>':'<span class="well">'+ic('plus')+'</span>')+'<span class="total">'+total+'</span></div>';
 }
 function sBench(){
   const p=s.ps[ME],myTurn=s.turn===ME&&!pending&&!s.mini,prob=bench.mode==='prob';
   const pb=prob&&R.PROBLEMS.find(x=>x.id===bench.pid);
   const well='<span class="well">'+ic('plus')+'</span>';
-  const team='<div class="wells team" data-drop="t">'+sel.team.map(t=>tok('t',t,face(t)+stats(R.talent(t)),tokTip('t',t),'',true)).join('')+well.repeat(Math.max(0,4-sel.team.length))+'</div>';
+  const team='<div class="wells team" data-drop="t">'+sel.team.map(t=>tok('t',t,face(t)+stats(R.talent(t)),tokTip('t',t),settle==='t'+t?'landed':'',true)).join('')+well.repeat(Math.max(0,4-sel.team.length))+'</div>';
   const cs=sel.compute.map(id=>p.compute.find(c=>c.id===id)).sort((a,b)=>b.v-a.v),ds=sel.data.map(id=>p.data.find(d=>d.id===id)).sort((a,b)=>b.q-a.q);
   const x=prob?R.attackPlan(s,ME,bench.pid,sel.team,sel.compute):R.plan(s,ME,sel.team,sel.compute,sel.data),has=sel.team.length>0;
   const modes='<div class="modes" role="tablist">'+btn('rocket',L('ui.train'),'mode',{attrs:'data-m="train" role="tab" aria-selected="'+!prob+'"',cls:'sm tab'})+
@@ -328,7 +359,7 @@ function pie(shares){
   return '<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="'+esc(seg.map(x=>x.t).join(', '))+'">'+paths+'<circle cx="50" cy="50" r="17" fill="var(--card)"/></svg>';
 }
 function market(shares=s.ps.map(p=>p.share)){
-  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b>'+capSafe(p.model)+'<span class="pct">'+shares[i]+'%</span></div>').join('');
+  const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b><span class="pct">'+shares[i]+'%</span><span class="kvs">'+capSafe(p.model)+'</span></div>').join('');
   return '<div class="market">'+pie(shares)+'<div class="mrows">'+rows+'<div class="mrow rest"><i></i><b>'+L('ui.unserved')+'</b><span class="pct">'+Math.max(0,100-shares.reduce((a,b)=>a+b,0))+'%</span></div></div></div>';
 }
 function offerCard(k,i,held){
@@ -485,13 +516,22 @@ function sReplay(){
 }
 
 // ---------- 推进 ----------
-let lastCash=null;
-function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-Hans':'en';document.title=L('ui.title')+' · AGI Frontier';band();stage();dock();bump();schedule();save()}
+let lastCash=null,lastAgi=null,settle=null;
+function render(){syncCounter();document.documentElement.lang=lang==='zh'?'zh-Hans':'en';document.title=L('ui.title')+' · AGI Frontier';document.documentElement.classList.toggle('fast',speed<1);band();stage();dock();bump();schedule();save();
+  const ms=document.querySelector('.mystat');document.body.style.setProperty('--dockh',(ms?ms.offsetHeight:0)+'px')}
+// 数字滚动：资金与 AGI 从旧值数到新值（减弱动效 / 测试快进时直接跳到新值）。
+function tween(el,from,to){
+  if(!el||from===to||still||window.__fast)return;
+  const t0=performance.now(),dur=D(420),fmt=el.textContent.replace(/-?\d+/,'#');
+  const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=fmt.replace('#',Math.round(from+(to-from)*e));if(k<1)requestAnimationFrame(step)};
+  el.textContent=fmt.replace('#',from);requestAnimationFrame(step);
+}
 function bump(){
-  const c=s&&view==='game'?s.ps[ME].cash:null;
+  const c=s&&view==='game'?s.ps[ME].cash:null,a=s&&view==='game'?s.ps[ME].agi:null;
   if(c!=null&&lastCash!=null&&c!==lastCash)document.querySelectorAll('.cashbig').forEach(e=>{
-    e.classList.add(c>lastCash?'gain':'spend');const d=document.createElement('i');d.className='delta';d.textContent=(c>lastCash?'+':'−')+Math.abs(c-lastCash);e.appendChild(d)});
-  lastCash=c;
+    e.classList.add(c>lastCash?'gain':'spend');const d=document.createElement('i');d.className='delta';d.textContent=(c>lastCash?'+':'−')+Math.abs(c-lastCash);e.appendChild(d);tween(e.querySelector('b'),lastCash,c)});
+  if(a!=null&&lastAgi!=null&&a!==lastAgi)tween(document.querySelector('.mystat .ms.agi b'),lastAgi,a);
+  lastCash=c;lastAgi=a;
 }
 function save(){try{if(s&&s.phase!=='end')localStorage.setItem(SAVE,JSON.stringify(s));else localStorage.removeItem(SAVE)}catch{}}
 function fly(html,from,to,price){
@@ -501,6 +541,15 @@ function fly(html,from,to,price){
   document.body.appendChild(el);
   const dx=to.left+to.width/2-(from.left+Math.min(from.width,160)/2),dy=to.top+to.height/2-(from.top+60);
   el.animate([{transform:'none',opacity:1},{transform:'translate('+dx*.6+'px,'+(dy*.6-40)+'px) scale(.7)',opacity:1,offset:.6},{transform:'translate('+dx+'px,'+dy+'px) scale(.35)',opacity:0}],{duration:1100,easing:'cubic-bezier(.3,.1,.2,1)'}).onfinish=()=>el.remove();
+}
+// 出牌 / 变卖：手牌的影子向上淡出（变卖时飘向资金）。
+function cardOut(c,sold){
+  const el=document.querySelector('.hand .card[data-card="'+c+'"]');if(!el||still||window.__fast)return;
+  const r=el.getBoundingClientRect(),g=el.cloneNode(true),cash=sold&&document.querySelector('.mystat .cashbig');
+  Object.assign(g.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:0,zIndex:35,pointerEvents:'none'});
+  document.body.appendChild(g);
+  const to=cash?cash.getBoundingClientRect():null,dx=to?to.left-r.left:0,dy=to?to.top-r.top:-28;
+  g.animate([{transform:'none',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) scale('+(to?.4:.96)+')',opacity:0}],{duration:D(to?380:240),easing:'cubic-bezier(.22,1,.36,1)'}).onfinish=()=>g.remove();
 }
 function act(a){
   const inAuction=s.phase==='auction'||s.mini&&s.mini.type==='resale';
@@ -540,7 +589,7 @@ function toggle(k,id){
   if(k==='t'){if(sel.team.includes(id)||sel.team.length<4)sel.team=flip(sel.team,id)}
   else if(k==='c'){if(sel.compute.includes(id)||sel.compute.length<R.C.slot)sel.compute=flip(sel.compute,id)}
   else if(bench.mode==='train'&&(sel.data.includes(id)||sel.data.length<R.C.slot))sel.data=flip(sel.data,id);
-  render();
+  settle=inLine(k,id)?k+id:null;render();settle=null;
 }
 const inLine=(k,id)=>(k==='t'?sel.team:k==='c'?sel.compute:sel.data).includes(id);
 function toast(el,msg){
@@ -550,14 +599,22 @@ function toast(el,msg){
   d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.left+r.width/2-d.offsetWidth/2))+'px';d.style.top=Math.max(8,r.top-d.offsetHeight-6)+'px';
   setTimeout(()=>d.remove(),2200);
 }
+// 弹窗收起：先播 160ms 退场再关；快进 / 减弱动效时立即关。
+let dlgT=0;
+function closeDlg(){
+  const d=$('#dlg');if(!d.open)return;clearTimeout(dlgT);
+  if(still||window.__fast){d.close();return}
+  d.classList.add('closing');dlgT=setTimeout(()=>{d.classList.remove('closing');d.close()},D(160));
+}
 function dialog(title,side,body,acts){
+  clearTimeout(dlgT);$('#dlg').classList.remove('closing');
   delete $('#dlg').dataset.stack;
   $('#dlg').innerHTML='<div class="dc"><div class="hd"><h2>'+title+'</h2>'+side+'</div>'+body+'<div class="row">'+btn('x',L('ui.close'),'close',{cls:'sm'})+acts+'</div></div>';
   if(!$('#dlg').open)$('#dlg').show();
 }
 function stackDialog(k){
   const p=s.ps[ME],list=k==='c'?sel.compute.map(id=>p.compute.find(c=>c.id===id)).sort((a,b)=>b.v-a.v):sel.data.map(id=>p.data.find(d=>d.id===id)).sort((a,b)=>b.q-a.q);
-  if(!list.length){$('#dlg').close();render();return}
+  if(!list.length){closeDlg();render();return}
   dialog(k==='c'?L('lib.compute'):L('lib.data'),'<span class="price">'+(k==='c'?'Σ'+list.reduce((n,c)=>n+c.v,0):list.reduce((n,d)=>n+d.q,0)+'★')+' · '+list.length+'/'+R.C.slot+'</span>',
     '<div class="picks">'+list.map(x=>'<div class="pk">'+(k==='c'?poker(x):stars(x.q))+btn('x',L('ui.remove'),'tokset',{cls:'sm',attrs:'data-k="'+k+'" data-id="'+x.id+'"'})+'</div>').join('')+'</div>','');
   $('#dlg').dataset.stack=k;
@@ -632,7 +689,7 @@ document.addEventListener('click',e=>{
   if(el.getAttribute('aria-disabled')==='true'&&el.classList.contains('ib')){if(el.dataset.why)toast(el,el.dataset.why);return}
   if(e.target.closest('input'))return;
   const A=el.dataset.act,dlg=$('#dlg');
-  if(dlg.open&&!['info','kinfo','tok','tinfo','pk','pup','pdown','tokset','lang','speed','pinfo','playinfo','settings'].includes(A))dlg.close();
+  if(dlg.open&&!['info','kinfo','tok','tinfo','pk','pup','pdown','tokset','lang','speed','pinfo','playinfo','settings','seatinfo','abandon'].includes(A))closeDlg();
   switch(A){
     case 'firm':pick.firm=+el.dataset.f;render();break;
     case 'opp':pick.opp=+el.dataset.n;render();break;
@@ -641,7 +698,7 @@ document.addEventListener('click',e=>{
     case 'pass':act({t:'pass'});break;
     case 'tok':{const k=el.dataset.k,id=+el.dataset.id;if(touch)tokInfo(k,id,true);else if(el.getAttribute('aria-disabled')!=='true')toggle(k,id);break}
     case 'tinfo':tokInfo(el.dataset.k,+el.dataset.id,false);break;
-    case 'tokset':toggle(el.dataset.k,+el.dataset.id);if(dlg.open&&dlg.dataset.stack)stackDialog(dlg.dataset.stack);else dlg.close();break;
+    case 'tokset':toggle(el.dataset.k,+el.dataset.id);if(dlg.open&&dlg.dataset.stack)stackDialog(dlg.dataset.stack);else closeDlg();break;
     case 'stack':stackDialog(el.dataset.k);break;
     case 'clear':sel={team:[],compute:[],data:[]};render();break;
     case 'mode':bench.mode=el.dataset.m;if(bench.mode==='prob'){sel.data=[];if(!bench.pid)tab='problems'}render();break;
@@ -650,7 +707,7 @@ document.addEventListener('click',e=>{
     case 'psel':bench={mode:'prob',pid:el.dataset.pid};sel.data=[];render();break;
     case 'launch':launch();break;
     case 'shortgo':shortOK=true;launch();break;
-    case 'play':{const c=el.dataset.card;if(R.CARDS[c].pick){picker={card:c,cid:null,target:null,amt:2};pickDialog()}else act({t:'card',card:c});break}
+    case 'play':{const c=el.dataset.card;if(R.CARDS[c].pick){picker={card:c,cid:null,target:null,amt:2};pickDialog()}else{cardOut(c);act({t:'card',card:c})}break}
     case 'pk':if(el.dataset.cid)picker.cid=+el.dataset.cid;if(el.dataset.t)picker.target=+el.dataset.t;pickDialog();break;
     case 'pup':picker.amt++;pickDialog();break;
     case 'pdown':picker.amt=Math.max(0,picker.amt-1);pickDialog();break;
@@ -660,12 +717,15 @@ document.addEventListener('click',e=>{
     case 'rcounter':act({t:'counter',amt:counter});break;
     case 'cup':counter++;render();break;
     case 'cdown':counter=Math.max(0,counter-1);render();break;
-    case 'sell':act({t:'sell',card:el.dataset.card});break;
+    case 'sell':cardOut(el.dataset.card,true);act({t:'sell',card:el.dataset.card});break;
     case 'info':info(el.dataset.card);break;
     case 'kinfo':kinfo(+el.dataset.i);break;
     case 'playinfo':playInfo(+el.dataset.k);break;
     case 'contract':act({t:'contract',i:+el.dataset.i});break;
     case 'end':act({t:'end'});break;
+    case 'seatinfo':seatInfo(+el.dataset.seat);break;
+    case 'abandon':abandonDlg();break;
+    case 'abandonGo':act({t:'abandon'});break;
     case 'cand':cand=+el.dataset.id;render();break;
     case 'publish':act({t:'deploy',pick:cand,names});break;
     case 'shelve':act({t:'deploy',pick:null,names});break;
@@ -691,12 +751,13 @@ function stepReplay(){
 }
 let cKey='';
 const syncCounter=()=>{const m=s&&s.mini;if(m&&m.type==='rent'&&cKey!==s.round+':'+m.history.length){cKey=s.round+':'+m.history.length;counter=m.amt}};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').open)$('#dlg').close();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').open)closeDlg();
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{if(e.target.dataset.name)names[e.target.dataset.name]=e.target.value});
 // 拖放：资源库的牌拖到训练台（团队行 / 算力堆 / 数据堆，落在台面任意处也行）。
 const dropZone=t=>t.closest&&(t.closest('[data-drop]')||t.closest('#line'));
-document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.tok[draggable=true]');if(t){e.dataTransfer.setData('text/plain',t.dataset.k+':'+t.dataset.id);e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.tok[draggable=true]');if(t){e.dataTransfer.setData('text/plain',t.dataset.k+':'+t.dataset.id);e.dataTransfer.effectAllowed='move';t.classList.add('dragging');document.body.classList.add('dragon')}});
+document.addEventListener('dragend',e=>{document.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop'));document.body.classList.remove('dragon')});
 document.addEventListener('dragover',e=>{const z=dropZone(e.target);if(z){e.preventDefault();document.querySelectorAll('.drop').forEach(x=>x!==z&&x.classList.remove('drop'));z.classList.add('drop')}});
 document.addEventListener('dragleave',e=>{const z=dropZone(e.target);if(z&&!z.contains(e.relatedTarget))z.classList.remove('drop')});
 document.addEventListener('drop',e=>{const z=dropZone(e.target);if(!z)return;e.preventDefault();const [k,id]=e.dataTransfer.getData('text/plain').split(':');

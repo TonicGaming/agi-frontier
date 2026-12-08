@@ -13,4 +13,6 @@ for (const [marker, file] of Object.entries({STYLE: 'style.css', I18N: 'i18n.js'
 for (const [marker, file] of Object.entries({portraits: 'assets/talent-comics.jpg', portraits2: 'assets/talent-comics-2.jpg'})) {
   page = page.replace('@' + marker + '@', () => 'data:image/jpeg;base64,' + read(file, 'base64'));
 }
+// 字体：assets/fonts 里的 woff2 子集内联成 data URI（单文件，不发外部请求）。
+page = page.replace(/@font:([\w-]+)@/g, (_, name) => 'data:font/woff2;base64,' + read('assets/fonts/' + name + '.woff2', 'base64'));
 fs.writeFileSync(path.join(__dirname, 'index.html'), page);

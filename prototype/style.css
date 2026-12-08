@@ -1,3 +1,8 @@
+/* 内嵌字体（SIL OFL 1.1，见 assets/fonts）：拉丁与数字用 Barlow Condensed 700/800；中文标题用 Noto Sans SC 800 的子集（只含界面用到的字）。
+   正文中文走系统字体，Windows 显式写 Microsoft YaHei UI。 */
+@font-face{font-family:"Frontier Display";font-weight:700;font-display:block;src:url('@font:barlow-condensed-700@') format('woff2')}
+@font-face{font-family:"Frontier Display";font-weight:800 900;font-display:block;src:url('@font:barlow-condensed-800@') format('woff2')}
+@font-face{font-family:"Frontier CJK";font-weight:600 900;font-display:block;src:url('@font:noto-sans-sc-800-subset@') format('woff2')}
 /* 色相 13 暖中性底，彩色只表状态；压缩无衬线标题；字阶 1.125；无边框，多层阴影 */
 :root{
   --h:13;
@@ -20,14 +25,15 @@
   --sh2:0 1px 2px hsl(var(--h) 30% 20%/.12),0 4px 10px hsl(var(--h) 30% 20%/.10),0 12px 28px hsl(var(--h) 30% 20%/.08);
   --sh3:0 2px 4px hsl(var(--h) 30% 15%/.14),0 10px 24px hsl(var(--h) 30% 15%/.16),0 30px 60px hsl(var(--h) 30% 15%/.14);
   --in:inset 0 1px 3px hsl(var(--h) 30% 20%/.18);
-  --display:"Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
-  --body:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft YaHei",Arial,sans-serif;
+  --display:"Frontier Display","Frontier CJK","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
   --t-2:11.1px;--t-1:12.4px;--t0:14px;--t1:15.75px;--t2:17.7px;--t3:19.9px;--t4:22.4px;--t5:25.2px;--t6:28.4px;--t7:31.9px;--t8:35.9px;--t9:40.4px;
   --slow:.6s cubic-bezier(.3,.1,.2,1);
   --p1:url('@portraits@');--p2:url('@portraits2@');
   color-scheme:light;
 }
 *{box-sizing:border-box}
+body{font-synthesis-weight:none}
 html,body{margin:0;height:100%;overflow:hidden}
 body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;background:var(--bg);color:var(--ink);font:var(--t0)/1.35 var(--body);font-variant-numeric:tabular-nums;
   padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
@@ -489,23 +495,22 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 .steps li{display:flex;align-items:center;gap:3px;padding:4px 7px;border-radius:8px;color:var(--mute);font:600 var(--t-1)/1 var(--body);white-space:nowrap}
 .steps li.done{opacity:.7}
 .steps li.on{background:var(--ink);color:var(--card);box-shadow:var(--sh1)}
-.race{--lh:24px;position:relative;min-width:0;height:calc(30px + var(--lanes) * var(--lh));margin:0 22px}
+.race{position:relative;min-width:0;height:54px;margin:0 22px}
 .rail0{position:absolute;left:0;right:0;bottom:14px;height:8px;border-radius:4px;background:var(--bg2);box-shadow:var(--in)}
 .rail0 .zone{position:absolute;left:80%;right:0;top:-3px;bottom:-3px;border-radius:0 5px 5px 0;background:repeating-linear-gradient(45deg,var(--turn) 0 4px,hsl(40 100% 70%) 4px 8px)}
 .rail0 .zone em{position:absolute;left:0;transform:translateX(-50%);top:14px;display:flex;align-items:center;gap:2px;font:700 10px/1 var(--body);color:hsl(30 80% 30%);white-space:nowrap}
 .rail0 .tick{position:absolute;top:10px;width:1px;height:5px;background:var(--faint)}
 .rail0 .tick em{position:absolute;top:5px;left:0;transform:translateX(-50%);font:600 9.5px/1 var(--body);color:var(--mute)}
 .rail0 .tick:nth-last-child(2) em{display:none}
-.mk{position:absolute;bottom:calc(24px + var(--l) * var(--lh));transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left 1.2s cubic-bezier(.3,.1,.2,1);z-index:1}
-.mk:after{content:'';position:absolute;left:50%;top:100%;width:2px;height:calc(var(--l) * var(--lh) + 4px);background:var(--c);opacity:.6}
+.mk{--w:46px;position:absolute;bottom:24px;transform:translateX(calc(-50% + var(--dx,0) * var(--w)));display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left .6s var(--ease),transform .6s var(--ease);z-index:1}
+.mk:after{content:'';position:absolute;left:calc(50% - var(--dx,0) * var(--w) - 1px);top:calc(100% + 2px);width:3px;height:9px;border-radius:2px;background:var(--c)}
 .mk .pin{position:relative;display:inline-flex}
 .mk .logo{font-size:15px;border-radius:50%}
 .mk .flag{position:absolute;right:-5px;bottom:-4px;width:10px;height:10px;margin:0}
 .mk b{font:800 var(--t0)/1 var(--display);font-stretch:condensed}
-.mk.mystat{box-shadow:0 0 0 2px var(--c),0 0 0 4px var(--ink),var(--sh1);z-index:2}
-.mk.turn{animation:bob 1.2s ease-in-out infinite}
+.mk.me{box-shadow:0 0 0 2px var(--c),0 0 0 4px var(--ink),var(--sh1);z-index:2}
+.mk.turn{background:hsl(40 100% 92%)}
 .mk.lead b{color:hsl(30 80% 34%)}
-@keyframes bob{50%{transform:translate(-50%,-3px)}}
 .doom{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto auto;column-gap:8px;row-gap:3px;align-items:center;padding:6px 12px;border-radius:12px;background:var(--card);box-shadow:var(--sh1)}
 .ib.gear{min-width:44px;padding:0}
 .ib.gear .i{font-size:1.4em}
@@ -713,8 +718,8 @@ dialog .flavor{font-style:italic}
   html,body{height:auto;overflow:visible}
   body{display:block;min-height:100dvh;padding-bottom:118px}
   #band{position:sticky;top:0;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;padding:6px 10px}
-  #band .race{grid-column:1/-1;grid-row:2;margin:0 16px;--lh:17px;height:calc(26px + var(--lanes) * var(--lh))}
-  .mk{padding:0 4px 0 0;bottom:calc(22px + var(--l) * var(--lh))}
+  #band .race{grid-column:1/-1;grid-row:2;margin:0 16px;height:44px}
+  .mk{--w:36px;padding:0 4px 0 0;bottom:20px}
   .mk .logo{font-size:11px}
   .mk b{font-size:11px}
   .mk .flag{width:8px;height:8px}
@@ -782,8 +787,6 @@ dialog .flavor{font-style:italic}
   .turnbox{display:flex;justify-content:space-between}
   .market{grid-template-columns:88px minmax(0,1fr)}
   .pie{width:88px;height:88px}
-  .mrow{grid-template-columns:auto minmax(0,1fr) auto auto}
-  .mrow .kv:nth-of-type(2){display:none}
   /* 部署 / 结算 */
   .rv{min-width:0;padding:10px 12px;gap:6px 12px}
   .die{width:56px;height:56px;padding:6px}.die i{width:8px;height:8px}
@@ -819,3 +822,112 @@ dialog .flavor{font-style:italic}
 /* 发布会：揭晓卡不被下方市场挤压，整场景可滚动 */
 .deploy{grid-template-rows:auto auto auto;align-content:start;overflow:auto}
 .deploy .reveals{overflow:visible}
+.deploy>*{min-height:auto}
+
+/* ======================= 第五轮：动效节奏 · 开始页 · 底部资源库 · 在做的项目 ======================= */
+:root{--ease:cubic-bezier(.22,1,.36,1);--d1:.15s;--d2:.2s;--d3:.4s;--slow:.4s var(--ease)}
+:root.fast{--d1:.08s;--d2:.1s;--d3:.16s;--slow:.16s var(--ease)}
+html:lang(zh-Hans){line-break:strict}
+h1,h2,h3,.title{text-wrap:balance}
+
+/* 悬停只换表面，按下轻微缩小；不做循环动效 */
+.ib{transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease),transform var(--d1) var(--ease),color var(--d1) var(--ease)}
+.ib:hover:not(:disabled){transform:none}
+.ib:active:not(:disabled):not([aria-disabled=true]),.tok:active,.card:active,.firm:active,.cand:active,.mk:active{transform:scale(.97)}
+.tok{transition:transform var(--d1) var(--ease),box-shadow var(--d1) var(--ease),opacity var(--d2) var(--ease)}
+.tok:hover:not([aria-disabled]){transform:none;box-shadow:var(--sh2);background:var(--card)}
+.card{transition:transform var(--d2) var(--ease),box-shadow var(--d2) var(--ease)}
+.card:hover{transform:translateY(-2px);box-shadow:var(--sh3)}
+.firm:after{display:none}
+.firm[aria-pressed=true]{transform:none}
+.seat.me.turn .ring:before{animation:none;opacity:1}
+dialog .flavor{font-style:normal;color:var(--mute)}
+.scene{animation:sceneIn var(--d3) var(--ease) both}
+.stamp,.mcard{animation-duration:var(--d3);animation-timing-function:var(--ease)}
+
+/* 拖放：拿起变浅，目标区高亮，放下的牌落位（.landed） */
+.tok.dragging{opacity:.35;transform:scale(.96)}
+body.dragon [data-drop]{outline:2px dashed hsl(var(--h) 10% 60%/.6);outline-offset:3px;border-radius:12px}
+body.dragon .drop,body.dragon [data-drop].drop{outline:3px solid var(--turn);background:var(--turn-soft)}
+.landed{animation:landed var(--d3) var(--ease) both}
+@keyframes landed{from{transform:translateY(-8px) scale(1.04);box-shadow:var(--sh3)}to{transform:none}}
+
+/* 弹窗：进场上浮淡入，退场下沉淡出 */
+dialog[open]{animation:dlgIn var(--d2) var(--ease) both}
+dialog.closing{animation:dlgOut var(--d2) var(--ease) both}
+@keyframes dlgIn{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes dlgOut{to{opacity:0;transform:translateY(6px) scale(.98)}}
+
+/* 竞速轨：标记是按钮（点开看公司），有进行中项目时带个小点 */
+.mk{font:inherit;color:inherit;cursor:pointer;border:0}
+.mk:hover{box-shadow:0 0 0 2px var(--c),var(--sh2)}
+.mk .jdot{width:6px;height:6px;border-radius:50%;background:var(--turn);margin-left:-1px}
+
+/* 开始页：三组在视口里居中；星条与东方各两列，布鲁塞尔一列 */
+.setup{grid-template-rows:auto minmax(0,auto);align-content:safe center}
+.natgs{grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.05fr);align-items:start}
+.natg:nth-child(2) .firms{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* 拍卖队列分组标题：图标 + 短字 */
+.qh{align-items:center;gap:3px;font:600 var(--t-2)/1 var(--body)}
+.qh b{font-weight:600}
+
+/* 底部资源库：按内容定宽高。人才最宽（头像要看清），算力 / 数据按张数，市场分析是固定小块 */
+#dock{align-items:end}
+.dockr{justify-content:flex-end}
+.libs{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.lib{flex:1 1 auto;padding:8px 10px}
+.lib[data-lib=talent]{flex:3 1 300px}
+.lib[data-lib=compute]{flex:1 1 170px}
+.lib[data-lib=data]{flex:1.4 1 200px}
+.lib.m{flex:0 1 230px}
+.libs:not(.live) .tok{width:62px;padding:4px;gap:3px;border-radius:10px}
+.libs:not(.live) .tok .pt{width:52px;border-radius:8px}
+.libs:not(.live) .tok .st i{font-size:10px}
+.libs:not(.live) .tok .poker,.libs:not(.live) .tok .datac{width:36px;font-size:20px}
+.libs:not(.live) .tok .datac{font-size:11px}
+.libs:not(.live) .tok .poker em{display:revert}
+.libcol .libs{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+.libcol .lib{flex:none}
+
+/* 在做的项目：训练 / 攻关，常驻在「我的状态」里；对手的在公司弹窗里 */
+.jobs{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+.job{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 8px;border-radius:10px;background:var(--card2);border-left:4px solid var(--cap);font-size:var(--t-1)}
+.job.prob{border-left-color:var(--turn)}
+.job .jt{display:inline-flex;align-items:center;gap:4px;font:700 var(--t-1)/1.1 var(--body);min-width:0;max-width:100%}
+.job .jt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jfaces{display:inline-flex}
+.jfaces .pt{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px var(--card2);margin-left:-5px;background-size:300% 200%}
+.jfaces span:first-child .pt{margin-left:0}
+.jfaces .pt.gen{display:inline-flex;align-items:center;justify-content:center;background:var(--bg2);font-size:12px}
+.jbar{flex:1 1 40px;min-width:40px;height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
+.jbar i{display:block;height:100%;background:var(--cap);transition:width var(--d3) var(--ease)}
+.job.prob .jbar i{background:var(--turn)}
+.job .kv{font-size:var(--t-1)}
+.job .ib.sm{min-height:32px;padding:0 10px;margin-left:auto}
+dialog .jobs{margin-top:4px}
+
+@media (max-width:700px),(max-height:520px){
+  body{padding-bottom:calc(var(--dockh,118px) + 8px)}
+  .natg:nth-child(2) .firms{grid-template-columns:minmax(0,1fr)}
+  .natgs{grid-template-columns:minmax(0,1fr)}
+  .mystat .jobs{grid-column:1/-1;min-width:0}
+  .mystat .job{min-width:0;flex-wrap:nowrap}
+  .mystat .job .jt{flex:0 1 auto}
+  .mystat .job .jbar{min-width:24px}
+  .mystat .job{padding:3px 6px;gap:2px 6px}
+  .mystat .job .jfaces,.mystat .job .jc,.mystat .job .cap,.mystat .job .sf{display:none}
+  .mystat .job .ib.sm{min-height:30px}
+  .libs{display:flex}
+  .lib[data-lib=talent]{flex-basis:100%}
+}
+@media (min-width:520px) and (max-width:700px){
+  .natg .firms,.natg:first-child .firms,.natg:nth-child(2) .firms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 市场行：名字一行、能力对齐第二行，名字不再被挤成一个字母 */
+.mrow{grid-template-columns:auto minmax(0,1fr) auto;row-gap:2px}
+.mrow .kvs{grid-column:2/4;display:flex;gap:8px}
+.mrow:not(.rest) .logo{grid-row:1/3}
+/* 底部资源库按内容收窄：每块只占它的牌需要的宽度 */
+.lib,.lib[data-lib=talent],.lib[data-lib=compute],.lib[data-lib=data]{flex:0 1 auto;min-width:150px}
+.lib.m{flex:0 1 240px}

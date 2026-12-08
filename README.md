@@ -30,4 +30,5 @@ node prototype/simulate.cjs 240 4 100
 | `prototype/engine.test.cjs`、`prototype/simulate.cjs` | 规则回归测试和批量对局 |
 | `prototype/page.tpl`、`prototype/ui.js`、`prototype/style.css` | 页面骨架与图标、阶段舞台界面、样式（含手机竖屏、横屏） |
 | `prototype/assets/` | 当前使用的两张人才肖像图集，共 12 人 |
+| `prototype/assets/fonts/` | 内嵌字体子集（Barlow Condensed、Noto Sans SC 800，SIL OFL 1.1），来源、许可与重做子集的命令见其中的 README |
 | `prototype/build.cjs`、`prototype/index.html` | 离线打包脚本及可直接打开的试玩版 |
