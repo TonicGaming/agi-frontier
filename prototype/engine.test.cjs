@@ -253,25 +253,42 @@ test('拍卖：每类固定两件（2 人局也一样）；人才流动 / 产能
   const w=find('talentwar');assert.ok(w.lots.filter(l=>l.kind==='talent').every(l=>l.cost===R.talent(l.id).cost+2));
 });
 
-test('融资牌：A 轮立即 +6 资金并背上 3 轮内市占 +8 的目标；到期未达标 AGI −5，达标则无罚', ()=>{
+test('融资阶梯：种子 → A → B → C → 上市逐级融；上一级里程碑没结清不能融下一级；失败扣 AGI 且下一轮折价 30%；上市要 AGI ≥ 50，之后每轮收入 +1、服务市占下降罚 2', ()=>{
   const s=toOps(R.create([1,0],5,{humans:[0,1]}));
-  const seat=s.turn,p=s.ps[seat];p.hand=['seriesA','seriesA'];p.cash=0;p.agi=20;p.share=4;
-  R.apply(s,{t:'card',card:'seriesA'});
-  assert.equal(p.cash,6);
+  const seat=s.turn,p=s.ps[seat];p.hand=['raise','raise'];p.cash=0;p.agi=20;p.model=null;p.shelf=[];
+  assert.equal(p.stage,0);
+  R.apply(s,{t:'card',card:'raise'});
+  assert.equal(p.cash,R.STAGES[0].cash);assert.equal(p.stage,1);
   const ob=p.contracts.find(c=>c.src==='fin');
-  assert.deepEqual(ob.req,{k:'share',n:12});assert.equal(ob.due,s.round+2);
-  assert.equal(R.canPlay(s,seat,'seriesA'),false,'同一张融资目标未完成前不能再打');
-  // 跑到截止轮：市占不涨，结算时扣 AGI 并记账
-  while(!(s.phase==='settle'&&s.round===ob.due)){if(s.phase==='ops'){s.ps.forEach(q=>q.hand=[]);s.ps.forEach(q=>q.share=Math.min(q.share,4))}R.apply(s,s.phase==='ops'?{t:'end'}:R.bot(s))}
+  assert.deepEqual(ob.req,{k:'deploy',n:1});assert.equal(ob.due,s.round+R.STAGES[0].term-1);assert.equal(ob.card,'seed');
+  assert.equal(R.canPlay(s,seat,'raise'),false,'里程碑没结清不能融下一级');
+  assert.equal(s.plays[s.plays.length-1].d.stage,'seed');
+  // 跑到截止轮，没部署：扣 AGI，标记折价
+  while(!(s.phase==='settle'&&s.round===ob.due)){if(s.phase==='ops'){s.ps.forEach(q=>{q.hand=[];q.jobs=[];q.shelf=[];});p.model=null}R.apply(s,s.phase==='ops'?{t:'end'}:R.bot(s))}
   const row=s.report.rows[seat];
   assert.ok(row.contracts.some(c=>c.src==='fin'&&!c.ok));
-  assert.ok(row.items.some(x=>x.src==='finPen'&&x.n===-5));
-  assert.equal(p.contracts.length,0);
-  // 达标
-  const t=toOps(R.create([1,0],5,{humans:[0,1]}));const q=t.ps[t.turn];q.hand=['seriesB'];q.model={id:1,name:'x',cap:3,safe:3};
-  R.apply(t,{t:'card',card:'seriesB'});q.model.cap=7;
+  assert.ok(row.items.some(x=>x.src==='finPen'&&x.n===-R.STAGES[0].pen));
+  assert.equal(p.down,true);
+  // 折价轮：A 轮 6 × 0.7 = 4
+  p.contracts=[];p.hand=['raise'];s.phase='ops';s.rolling=false;s.turn=seat;p.ap=2;p.cash=0;
+  assert.equal(R.raiseCash(p),4);R.apply(s,{t:'card',card:'raise'});assert.equal(p.cash,4);assert.equal(p.stage,2);assert.equal(p.down,false);
+  // 达标：B 轮要求部署能力 ≥ 8
+  const t=toOps(R.create([1,0],5,{humans:[0,1]}));const q=t.ps[t.turn];q.hand=['raise'];q.stage=2;q.model={id:1,name:'x',cap:3,safe:3};
+  R.apply(t,{t:'card',card:'raise'});q.model.cap=8;
   lastDeploy(t,t.turn);R.apply(t,{t:'deploy',pick:null});
-  assert.ok(t.report.rows[t.ps.indexOf(q)].contracts.some(c=>c.src==='fin'&&c.ok));
+  assert.ok(t.report.rows[t.ps.indexOf(q)].contracts.some(c=>c.src==='fin'&&c.ok&&c.card==='b'));
+  // C 轮：市占 ≥ 25 或者攻克过难题
+  assert.equal(R.reqMet({share:0,solvedN:1},{k:'scale',n:25}),true);assert.equal(R.reqMet({share:24,solvedN:0},{k:'scale',n:25}),false);
+  // 上市
+  const u=toOps(R.create([1,0],5,{humans:[0,1]})),w=u.ps[u.turn];w.hand=['raise'];w.stage=4;w.agi=49;
+  assert.equal(R.canPlay(u,u.turn,'raise'),false,'AGI 不到 50 不能上市');
+  w.agi=50;const c0=w.cash;R.apply(u,{t:'card',card:'raise'});
+  assert.equal(w.cash-c0,16);assert.equal(w.ipo,true);assert.equal(w.contracts.length,0);assert.equal(R.canPlay(u,u.ps.indexOf(w),'raise'),false,'融完了');
+  assert.equal(R.incomeLines(u,w).lines.ipo,1);
+  // 季报：服务市占比上一轮低就罚 2
+  w.lastServed=30;w.share=10;w.compute=[card(900,6)];w.cloud=0;const k=u.ps.indexOf(w);
+  lastDeploy(u,k);w.cash=10;R.apply(u,{t:'deploy',pick:null});
+  assert.equal(u.report.rows[k].served,10);assert.equal(w.flow.penalty,-2);
 });
 
 test('合同：要求 + 奖励 + 条款（截止、罚则、独家 / 预付）；最多持有 2 份，独家合同排他；达标兑现，到期未达标受罚', ()=>{
@@ -327,7 +344,7 @@ test('难题：需要已部署模型能力达标；团队与算力锁在攻关�
   assert.ok(!R.freeTalents(pa).includes(0));
   assert.equal(R.capacity(pa),2,'攻关算力不做推理');
   assert.equal(R.plan(s,a,[0],[],[pa.data[0].id]).valid,false,'攻关中的人才不能训练');
-  assert.ok(R.blockers(s,a,{t:'attack',pid:R.PROBLEMS[1].id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'));
+  assert.ok(R.blockers(s,a,{t:'attack',pid:pr.id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'),'同一道题不能攻两次');
   s.turn=b;R.apply(s,{t:'attack',pid:pr.id,team:[-1],compute:[602]});
   // 推进到 A 攻克
   let guard=0;while(!s.solved[pr.id]&&guard++<40){if(s.phase==='ops')s.ps.forEach(q=>{q.hand=[];});R.apply(s,s.phase==='ops'?{t:'end'}:s.phase==='deploy'?{t:'deploy',pick:null}:R.bot(s))}
@@ -407,20 +424,111 @@ test('放弃攻关：花 1 行动；人才释放、算力本轮不做推理、�
   p.model={id:1,name:null,f:p.f,v:1,cap:pr.cap+2,safe:5};
   R.apply(s,{t:'attack',pid:pr.id,team:[0],compute:[501]});
   const j=p.jobs.find(j=>j.kind==='prob');j.progress=3;
-  assert.ok(R.blockers(s,a,{t:'attack',pid:R.PROBLEMS[1].id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'),'不能换题');
+  assert.ok(R.blockers(s,a,{t:'attack',pid:pr.id,team:[-1],compute:[]}).some(w=>w.k==='probBusy'),'同一题不能再开');
   // 轮到 a 再行动（对手先收手）。
   while(s.turn!==a)R.apply(s,{t:'end'});
   const cash=p.cash,ap=p.ap;
-  p.ap=0;assert.ok(R.blockers(s,a,{t:'abandon'}).some(w=>w.k==='ap'));p.ap=ap;
-  R.apply(s,{t:'abandon'});
+  p.ap=0;assert.ok(R.blockers(s,a,{t:'abandon',pid:pr.id}).some(w=>w.k==='ap'));p.ap=ap;
+  R.apply(s,{t:'abandon',pid:pr.id});
   assert.equal(p.ap,ap-1);assert.equal(p.cash,cash);
   assert.ok(!p.jobs.some(j=>j.kind==='prob'));
   assert.ok(R.freeTalents(p).includes(0));
   assert.ok(R.freeCompute(p).some(c=>c.id===501));
   assert.equal(R.capacity(p),2,'放回的算力本轮不做推理');
   assert.ok(s.problems.includes(pr.id));
-  assert.deepEqual(s.plays[s.plays.length-1].d,{k:'abandon',pid:pr.id,n:3,work:j.work});
-  assert.ok(R.blockers(s,a,{t:'abandon'}).some(w=>w.k==='noProb'));
+  assert.deepEqual(s.plays[s.plays.length-1].d,{k:'abandon',pid:pr.id,n:3,work:j.work,team:[0]});
+  assert.ok(R.blockers(s,a,{t:'abandon',pid:pr.id}).some(w=>w.k==='noProb'));
+});
+
+test('训练每家同时只能 1 个；放弃训练：花 1 行动、费用不退、数据照完工损耗、人才立即空闲、算力本轮不能服务、不涨能力', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const a=s.turn,p=s.ps[a];
+  p.cash=40;p.ap=3;p.talents=[-1,0,1];p.compute=[card(501,4),card(502,2)];p.cloud=0;p.data=[{id:801,q:3},{id:802,q:1}];
+  R.apply(s,{t:'train',team:[0],compute:[501],data:[801,802]});
+  s.turn=a;assert.equal(R.plan(s,a,[1],[],[]).why,'trainBusy');
+  assert.ok(R.blockers(s,a,{t:'train',team:[1],compute:[],data:[]}).some(w=>w.k==='trainBusy'));
+  const cash=p.cash,ap=p.ap,cap0=p.model?p.model.cap:0;
+  R.apply(s,{t:'quit'});
+  assert.equal(p.ap,ap-1);assert.equal(p.cash,cash);
+  assert.ok(!p.jobs.length);assert.ok(R.freeTalents(p).includes(0));
+  assert.deepEqual(p.data.map(d=>d.q),[2],'3★ 降成 2★ 归还，1★ 丢弃');
+  assert.equal(R.capacity(p),2,'放回的算力本轮不服务');
+  assert.equal(p.model?p.model.cap:0,cap0);assert.equal(p.shelf.length,0);
+  assert.equal(s.plays[s.plays.length-1].d.k,'quit');
+  assert.ok(R.blockers(s,a,{t:'quit'}).some(w=>w.k==='noTrain'));
+  // 红队 / 冲刺只作用于这一个训练项目
+  p.hand=['crunch'];p.ap=3;while(s.turn!==a)R.apply(s,{t:'end'});
+  R.apply(s,{t:'train',team:[0,1],compute:[],data:[p.data[0].id]});
+  const j=p.jobs[0];j.left=3;R.apply(s,{t:'card',card:'crunch'});assert.equal(j.left,2);
+});
+
+test('同时攻多道题：每道各自团队和算力，同一张牌不能两处用；放弃按题目算，各花 1 行动', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const a=s.turn,p=s.ps[a],[p1,p2]=R.PROBLEMS;
+  p.cash=40;p.ap=5;p.talents=[-1,0,1];p.compute=[card(501,4),card(502,2)];p.cloud=0;p.model={id:1,name:null,f:p.f,v:1,cap:12,safe:12};
+  R.apply(s,{t:'attack',pid:p1.id,team:[0],compute:[501]});s.turn=a;
+  assert.equal(R.attackPlan(s,a,p2.id,[0],[]).why,'team','同一人不能两处');
+  assert.equal(R.attackPlan(s,a,p2.id,[1],[501]).why,'compute','同一张算力不能两处');
+  R.apply(s,{t:'attack',pid:p2.id,team:[1],compute:[502]});s.turn=a;
+  assert.equal(p.jobs.filter(j=>j.kind==='prob').length,2);
+  assert.equal(p.ap,3);
+  R.apply(s,{t:'abandon',pid:p1.id});
+  assert.deepEqual(p.jobs.map(j=>j.pid),[p2.id]);assert.equal(p.ap,2);
+});
+
+test('库存上限：手牌 7、人才 6、算力 5、数据 4（项目里的也算）；超出时必须弃牌，新到的也能弃；电脑弃最差的', ()=>{
+  assert.deepEqual(R.LIMIT,{hand:7,talent:6,compute:5,data:4});
+  const s=toOps(R.create([1,0],5,{humans:[0,1]}));
+  const a=s.turn,b=1-a,p=s.ps[a];
+  // 数据：训练锁住 3 份 + 手上 1 份 = 4；再得 1 份就要弃
+  p.cash=40;p.talents=[-1,0];p.data=[{id:801,q:2},{id:802,q:2},{id:803,q:2},{id:804,q:5}];p.compute=[card(501,2)];
+  R.apply(s,{t:'train',team:[0],compute:[],data:[801,802,803]});
+  assert.equal(R.held.data(p),4);assert.deepEqual(s.pend||[],[]);
+  p.hand=['hunt'];p.ap=3;while(s.turn!==a)R.apply(s,{t:'end'});
+  p.hand=['clean'];
+  // 手牌：抽到第 8 张要弃
+  p.hand=['hunt','align','align','market','market','fund','paper'];
+  R.apply(s,{t:'card',card:'hunt'});
+  assert.equal(p.hand.length,8);assert.deepEqual(s.pend,[{seat:a,kind:'hand'}]);assert.equal(s.turn,a);
+  assert.ok(R.blockers(s,a,{t:'end'}).some(w=>w.k==='discard'));
+  assert.throws(()=>R.apply(s,{t:'end'}));
+  assert.throws(()=>R.apply(s,{t:'discard',kind:'hand',ids:[0,1]}),'正好弃超出的张数');
+  R.apply(s,{t:'discard',kind:'hand',ids:[0]});
+  assert.equal(p.hand.length,7);assert.deepEqual(s.pend,[]);assert.equal(s.turn,a);
+  // 下一轮的免费 1★ 让数据变 5 份：可以直接弃掉它（= 不要）
+  while(s.phase!=='settle')R.apply(s,s.pend&&s.pend.length?R.bot(s):s.phase==='ops'?{t:'end'}:R.bot(s));
+  R.apply(s,{t:'roll'});s.ps.forEach(q=>{q.hand=[];q.deck=[];q.discard=[]});
+  R.apply(s,{t:'next'});
+  const mine=s.pend.find(x=>x.seat===a&&x.kind==='data');assert.ok(mine,'数据超上限要弃');
+  while(s.pend[0].seat!==a||s.pend[0].kind!=='data')R.apply(s,R.bot(s));
+  assert.ok(R.discardable(p,'data').includes(p.free.id));assert.ok(!R.discardable(p,'data').includes(801),'训练里的不能弃');
+  R.apply(s,{t:'discard',kind:'data',ids:[p.free.id]});
+  assert.equal(p.free,null);assert.equal(R.held.data(p),4);
+  // 电脑弃最差：算力 6 张时弃点数最小的
+  const q=s.ps[b];q.compute=[card(901,5),card(902,1),card(903,4),card(904,6),card(905,3),card(906,2)];
+  s.pend=[{seat:b,kind:'compute'}];s.pendTurn=s.turn;s.turn=b;
+  assert.deepEqual(R.bot(s),{t:'discard',kind:'compute',ids:[902]});
+  R.apply(s,R.bot(s));assert.equal(q.compute.length,5);
+  // 租来的算力不算
+  q.compute.push({...card(907,6),from:a});assert.equal(R.over(q,'compute'),0);
+});
+
+test('收入明细：基础 + 服务市占 ÷ 5 + 年金 + 国家 + 上市 + 事件；资金流水各项之和 = 本轮资金变化；超出闲置算力的市占记为流失', ()=>{
+  for(const seed of [3,8,21]){const s=R.create([0,4,9,11],seed,{humans:[]});
+    while(s.phase!=='end'){
+      R.apply(s,R.bot(s));
+      if(s.phase==='settle'&&!s.rolling&&s.report&&!s.report._c){s.report._c=1;
+        s.ps.forEach((p,i)=>{const sum=Object.values(p.flow).reduce((a,b)=>a+b,0);assert.equal(sum,p.cash-p.cash0,'flow '+seed+' r'+s.round);
+          const r=s.report.rows[i];assert.equal(Object.values(r.lines).reduce((a,b)=>a+b,0),r.income);
+          for(const k of ['base','served','annuity','nation','ipo'])assert.equal(p.flow[k]||0,r.lines[k]);
+          assert.equal(r.lines.served,Math.floor(r.served/5));
+          const h=s.hist[s.hist.length-1].snaps[i];assert.deepEqual(h.flow,p.flow);
+        })}
+    }}
+  // 市占被闲置算力封顶：流失的市占和少拿的收入
+  const s=toOps(R.create([1,0],5,{humans:[0,1]})),p=s.ps[0];
+  p.compute=[card(900,2)];p.cloud=0;p.jobs=[];
+  const x=R.incomeLines(s,p,23);assert.equal(x.served,10);assert.equal(x.lost,13);assert.equal(x.lostCash,4-2);
 });
 
 test('24 张人才：新人有 0 项属性也能正常算——工资、折扣、组合、对齐下限；研究 0 且无算力的攻关因进度为 0 被拦下', ()=>{
@@ -500,4 +608,19 @@ test('千鸭服务市占换 AGI ×1.5：同样服务市占下按 ×1.5 计分', 
   assert.equal(qr.served,21);assert.equal(cr.served,21);
   assert.equal(cr.items.find(x=>x.src==='serve').n,Math.floor(21/R.C.serveAgi));
   assert.equal(qr.items.find(x=>x.src==='serve').n,Math.floor(21*3/(R.C.serveAgi*2)));
+});
+
+test('SOTA：每轮结算时能力最高的已部署模型（并列取对齐低者、再按行动顺序）拿徽章，与掷 D20 的公司一致；没人部署时没人拿；默认没有规则效果；回看记录每轮持有者', ()=>{
+  for(const seed of [3,8,21]){const s=R.create([0,4,9,11],seed,{humans:[]});
+    while(s.phase!=='end'){R.apply(s,R.bot(s));
+      if(s.phase==='settle'&&s.report&&!s.report._s){s.report._s=1;const r=s.report,fr=R.frontier(s);
+        assert.equal(r.sota,fr.seat);assert.equal(s.sota,fr.seat);
+        if(fr.seat>=0){assert.equal(r.roller,fr.seat);const m=s.ps[fr.seat].model;assert.ok(s.ps.every(p=>!p.model||p.model.cap<=m.cap))}
+        else assert.ok(s.ps.every(p=>!p.model));
+        assert.ok(!r.rows.some(x=>x.items.some(i=>i.src==='sota')),'默认没有 AGI 奖励');}
+    }
+    assert.ok(s.hist.every(h=>'sota' in h));
+  }
+  const s=R.create([0,4],2,{humans:[]});s.ps[0].model={id:1,f:0,v:1,cap:5,safe:5};s.ps[1].model={id:2,f:4,v:1,cap:5,safe:3};
+  assert.equal(R.frontier(s).seat,1,'同能力取对齐低者');
 });

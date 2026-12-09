@@ -1359,3 +1359,157 @@ dialog.nointro[open]{animation:none}
   .turnbox{flex-direction:column;padding:6px 8px}
   .nego{position:fixed;bottom:10px;left:10px;right:10px}
 }
+
+/* ---------- 第十轮：SOTA、融资阶段、库存上限、训练 / 攻关页、常驻市场块、对手回合舞台、结果停留、弃牌、收支明细 ---------- */
+:root{--sota:hsl(268 62% 46%)}
+.sota{display:inline-flex;align-items:center;gap:2px;padding:1px 6px 1px 3px;border-radius:999px;background:var(--sota);color:#fff;font:800 var(--t-1)/1.1 var(--display);letter-spacing:.02em;white-space:nowrap;flex:none}
+.sota .i{width:15px;height:15px}
+.sota.mini{padding:0 5px 0 2px;font-size:var(--t-2)}
+.sota.mini .i{width:13px;height:13px}
+.msota{position:absolute;top:-9px;right:-9px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--sota);color:#fff;box-shadow:0 0 0 2px var(--card)}
+.msota .i{width:13px;height:13px}
+.stg{display:inline-flex;align-items:center;gap:2px;padding:0 5px 0 3px;border-radius:6px;background:hsl(45 80% 86%);color:hsl(36 70% 22%);font:800 var(--t-2)/1.4 var(--display);white-space:nowrap;flex:none}
+.stg.down{background:hsl(356 60% 90%);color:var(--doom)}
+.stg .i{width:12px;height:12px}
+.mystat>.stg{justify-self:start}
+.lim{font:700 var(--t-1)/1 var(--display);color:var(--mute);margin-left:auto;padding:1px 5px;border-radius:6px;background:var(--bg2)}
+.lim.full{background:var(--turn-soft);color:hsl(30 70% 22%)}
+.lib h3 .lim+small{margin-left:6px}
+.handrow{position:relative}
+.hlim{position:absolute;left:6px;top:-2px;z-index:2;display:inline-flex;align-items:center;gap:2px;margin:0}
+.hlim .i{width:12px;height:12px}
+/* 状态区：我在做什么 */
+.jbs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:4px 8px;border:0;border-radius:10px;background:var(--card2);color:inherit;font:inherit;cursor:pointer;min-height:32px;text-align:left}
+.jb{display:inline-flex;align-items:center;gap:4px;font:700 var(--t-1)/1 var(--display)}
+.jb .jbar{flex:none;width:44px;min-width:44px}
+.jb .jbar i{background:var(--turn)}
+.ms.inc{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+/* 训练页：运行中的项目 */
+.bench .modes .ib b{margin-left:2px;padding:0 5px;border-radius:999px;background:var(--turn);color:hsl(30 60% 10%);font:800 var(--t-1)/1.3 var(--display)}
+.trun{display:grid;gap:8px;padding:6px 2px}
+.trun .jfaces.big .pt,.tstage .jfaces.big .pt{width:40px;height:40px}
+.trun .jfaces.big>span{display:inline-grid;justify-items:center;gap:2px;margin-right:6px}
+.trun .jfaces.big .pt{margin-left:0}
+.trun .kvs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--t0)}
+.tprog{display:flex;align-items:center;gap:10px}
+.tprog .jbar{height:10px;border-radius:5px}
+.trun .when{margin:0;display:flex;align-items:center;gap:6px;font-weight:600;color:var(--mute)}
+.trun .row{display:flex;justify-content:flex-end}
+/* 攻关页：进行中的题目 */
+.atts{display:grid;gap:4px}
+.att{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 8px;border-radius:10px;background:var(--card2);border-left:4px solid var(--turn);font-size:var(--t-1)}
+.att .jt{display:inline-flex;align-items:center;gap:4px;font:700 var(--t-1)/1.1 var(--body);min-width:0;max-width:40%}
+.att .jt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att .jbar i{background:var(--turn)}
+.att .riv{display:inline-flex;gap:3px}
+.att .ib.sm{margin-left:auto;min-height:30px;padding:0 8px}
+.bench h4.sub{margin:2px 0 0;display:flex;align-items:center;gap:4px;font:700 var(--t-1)/1.2 var(--body);color:var(--mute)}
+/* 常驻市场块（右栏顶部）：饼图 + 模型榜 */
+.mkt{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--bg2);flex:none}
+.mkt .pie{width:72px;height:72px}
+.lbrows{display:grid;gap:2px;min-width:0}
+.lbrow{display:grid;grid-template-columns:14px auto minmax(0,1fr) auto auto auto;gap:4px;align-items:center;padding:2px 4px;border-radius:6px;border-left:3px solid var(--c);background:var(--card2);font-size:var(--t-1);min-width:0}
+.lbrow:not(:has(.sota)){grid-template-columns:14px auto minmax(0,1fr) auto auto}
+.lbrow.me{box-shadow:inset 0 0 0 1px var(--c)}
+.lbrow .rk{font:800 var(--t-1)/1 var(--display);color:var(--mute)}
+.lbrow .logo{font-size:13px}
+.lbrow b{font:700 var(--t-1)/1.1 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbrow .kvs{display:inline-flex;gap:4px;font:700 var(--t-1)/1 var(--body)}
+.lbrow .kvs em{display:none}
+.lbrow .pct{font:800 var(--t-1)/1 var(--display);white-space:nowrap}
+.lbrow .pct small{color:var(--mute);font-weight:700}
+.lbrow .pct.bad{color:var(--doom)}
+.side .tabbody{flex:1 1 0}
+.bottom .mkt{width:min(100%,620px);grid-template-columns:96px minmax(0,1fr);background:var(--card);padding:8px;border-radius:12px;box-shadow:var(--sh1)}
+.bottom .mkt .pie{width:96px;height:96px}
+.pies{display:flex;align-items:center;gap:10px}
+.pies .pie{width:110px;height:110px}
+/* 对手回合舞台：盖在中央训练台上 */
+.scene.ops{position:relative}
+.tstage{grid-column:2;grid-row:2;z-index:6;align-self:start;display:grid;gap:8px;padding:12px 14px;border-top:5px solid var(--c);box-shadow:var(--sh3);animation:dlgIn .25s var(--ease) both;max-height:100%;overflow:auto}
+.tstage .th{display:flex;align-items:center;gap:8px;min-width:0}
+.tstage .th .logo{font-size:var(--t5)}
+.tstage .th b.disp{font:800 var(--t4)/1 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tstage .tctl{margin-left:auto;display:flex;gap:4px}
+.tstage .tctl .ib.on{background:var(--turn-soft)}
+.tstage .tb{display:grid;gap:8px;justify-items:start;padding:8px;border-radius:12px;background:var(--card2);cursor:pointer;text-align:left}
+.tstage .tb h3,.phb .tb h3{margin:0;font:800 var(--t3)/1.1 var(--display)}
+.tstage .tb .pn{display:flex;align-items:center;gap:6px;font:700 var(--t2)/1.1 var(--display)}
+.tstage .tb .kvs{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--t0)}
+.tstage .hcard.big,.phb .hcard.big{width:min(260px,100%);height:auto;min-height:0}
+.tstage .tgt{display:flex;align-items:center;gap:6px;font-weight:700}
+.tstage .pl{margin:0;color:var(--mute);font-weight:600}
+.tstage .fx,.phb .fx{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+.tstage .fx li,.phb .fx li{display:flex;align-items:center;gap:6px}
+.tstage .think{cursor:default;place-items:center;min-height:60px}
+.dots{display:inline-flex;gap:6px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--c);animation:dotp 1s infinite alternate}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dotp{from{opacity:.25}to{opacity:1}}
+.tbar{display:block;height:3px;border-radius:2px;background:var(--c);transform-origin:left;animation:tbar var(--d) linear both}
+@keyframes tbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+/* 拍品结果 */
+.lot{position:relative}
+.lotres{position:absolute;inset:auto 0 0 0;z-index:5;display:grid;gap:6px;justify-items:center;padding:10px;border-radius:14px;background:var(--card);box-shadow:var(--sh3);cursor:pointer;animation:dlgIn .2s var(--ease) both}
+.lotres .lr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.lotres .lr>.pt,.lotres .lr>.poker,.lotres .lr>.datac{width:44px;flex:none}
+.lotres .big{font:800 var(--t6)/1 var(--display)}
+.asum .asrows{display:grid;gap:6px;width:100%}
+.asr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--card2);border-left:4px solid var(--c)}
+.asr .got{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.asr .gi{display:inline-flex;align-items:center;gap:3px}
+.asr .gi>.pt,.asr .gi>.poker,.asr .gi>.datac{width:34px;flex:none}
+.asr .gi b{display:inline-flex;align-items:center;font:700 var(--t-1)/1 var(--display)}
+.phb .tb{display:grid;gap:6px;justify-items:start;padding:8px;border-radius:12px;background:var(--card2);width:100%}
+.phb .kvs .logo{font-size:var(--t4)}
+/* 弃牌选择 */
+.chooser{width:min(560px,100%)!important}
+.dpks{display:flex;flex-wrap:wrap;gap:6px;max-height:52vh;overflow:auto;width:100%}
+.dpk{display:grid;justify-items:center;gap:3px;padding:6px;border:0;border-radius:10px;background:var(--card2);box-shadow:var(--sh1);font:inherit;color:inherit;cursor:pointer;width:96px;min-height:44px}
+.dpk[aria-pressed=true]{box-shadow:0 0 0 3px var(--doom);opacity:.7}
+.dpk.hand{width:150px;text-align:left;justify-items:start}
+.dpk.hand small{font-size:var(--t-2);color:var(--mute)}
+.dpk>.pt,.dpk>.poker,.dpk>.datac{width:56px}
+.dpk b{font:700 var(--t-1)/1.15 var(--body)}
+/* 收支明细 */
+.stmt{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:var(--t-1)}
+.stmt ul{margin:0;padding:0;list-style:none;display:grid;gap:1px;align-content:start}
+.stmt li{display:flex;justify-content:space-between;gap:8px}
+.stmt li.h{justify-content:flex-start;gap:3px;font-weight:700;color:var(--mute)}
+.stmt li em{font-style:normal;color:var(--mute)}
+.stmt .up{color:var(--safe)}.stmt .dn{color:var(--doom)}
+.stmt .net,.stmt .lost{grid-column:1/-1;margin:0;display:flex;align-items:center;gap:6px}
+.stmt .net b{font:800 var(--t2)/1 var(--display)}
+.stmt .net small{color:var(--mute)}
+.lost{color:var(--doom);font-weight:600}
+.board .brow{flex-wrap:wrap}
+.bst{grid-column:1/-1;width:100%}
+.bst summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:600 var(--t-1)/1.4 var(--body);color:var(--mute);list-style:none;min-height:28px}
+.bst summary::-webkit-details-marker{display:none}
+.bst summary b{font:800 var(--t0)/1 var(--display)}
+.bst summary b.up{color:var(--safe)}.bst summary b.dn{color:var(--doom)}
+.bst .stmt{padding:6px 8px;border-radius:8px;background:var(--card2)}
+.sotaw{display:inline-flex;align-items:center;gap:6px;margin-left:12px;padding:3px 10px 3px 4px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--sota),var(--sh1);font-size:var(--t0);animation:dlgIn .4s var(--ease) both}
+.sotaw b{font:800 var(--t1)/1 var(--display)}
+.sotaw small{color:var(--mute);font:600 var(--t-1)/1 var(--body)}
+.roller .sota{margin-left:4px}
+/* 融资阶梯（融资牌弹窗） */
+.ladder{display:flex;gap:4px;margin:6px 0;padding:0;list-style:none;flex-wrap:wrap}
+.ladder li{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:8px;background:var(--bg2);font:700 var(--t-1)/1.2 var(--display)}
+.ladder li.done{background:hsl(45 80% 86%);color:hsl(36 70% 22%)}
+.ladder li.next{background:var(--turn);color:hsl(30 60% 10%)}
+.ladder small{opacity:.8}
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
+  .tstage{position:fixed;left:8px;right:8px;top:auto;bottom:calc(var(--msh,0px) + 76px);max-height:46vh;z-index:25}
+  .mkt{grid-template-columns:60px minmax(0,1fr)}.mkt .pie{width:60px;height:60px}
+  .stmt{grid-template-columns:1fr}
+  .sotaw{margin-left:0}
+  .pies .pie{width:84px;height:84px}
+}
+/* 桌面三栏显式定位：对手回合舞台与训练台叠在同一格（舞台在上），右栏常驻市场不被挤走。 */
+@media (min-width:901px) and (min-height:521px),(min-width:701px) and (min-height:521px) and (orientation:landscape){
+  .scene.ops>.libcol{grid-column:1;grid-row:2}
+  .scene.ops>.bench{grid-column:2;grid-row:2}
+  .scene.ops>.side{grid-column:3;grid-row:2}
+}
+.mcard0 .sota{justify-self:start}
+.bst .stmt{max-width:620px}

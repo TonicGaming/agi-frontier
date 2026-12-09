@@ -53,6 +53,8 @@ const touch=matchMedia('(hover: none)').matches,still=matchMedia('(prefers-reduc
 
 let sellArm=null,sellT=0,dieShown=-1,dieT=0,rollFocus=-1;
 let s=null,view='setup',pick={firm:1,opp:3},sel={team:[],compute:[],data:[]},bench={mode:'train',pid:null},tab='market',pending=null,timer=null,speed=(()=>{try{return +localStorage.getItem('frontier-speed')||1}catch{return 1}})();
+// beat：对手刚做完的一步，在桌面中央停一拍（k = s.plays 下标）；lotShow：刚成交 / 流拍的拍品；aucSeen / depSeen：哪一轮的阶段小结已看过；dsel：弃牌选择。
+let beat=null,beatT=0,lotShow=null,aucSeen=0,depSeen=0,dsel=[];
 let rv={key:'',n:0},shareSeen=-1,names={},cand=null,evSeen=0,warnSeen=0,shortOK=false,picker=null,counter=0,replay=null;
 const D=ms=>window.__fast?5:ms*speed;
 
@@ -98,14 +100,40 @@ const penText=p=>L('pen.'+p.k,{n:p.n});
 const left=c=>c.due-s.round+1;
 // AGI 账目一条：来源 + 数值，结算榜与回看共用。
 function agiLabel(x){
-  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('card.'+x.a+'.name'):x.src==='deploy'?mname(x.a):x.a;
+  const a=x.a==null?'':x.src==='problem'?pname(x.a):x.src==='contract'||x.src==='contractPen'?L('client.'+x.a):x.src==='finPen'?L('stage.'+x.a):x.src==='deploy'?mname(x.a):x.a;
   return L('agi.'+x.src,{a});
 }
+// SOTA：能力最高的已部署模型（也是掷 D20 的公司）。
+const sotaSeat=()=>s.phase==='settle'||s.phase==='end'?(s.report?s.report.sota:-1):s.sota==null?-1:s.sota;
+const sotaTag=(cls='')=>'<span class="sota '+cls+'" title="'+esc(L('ui.sota')+' — '+L('tip.sota'))+'">'+ic('sota')+'<b>SOTA</b></span>';
+// 融资阶段徽章（公开）。
+const stageId=p=>p.stage?R.STAGES[p.stage-1].id:null;
+const stageTag=p=>p.stage?'<span class="stg'+(p.down?' down':'')+'" title="'+esc(L('ui.stage')+' · '+L('stage.'+stageId(p))+(p.down?' · '+L('stage.down'):''))+'">'+ic('coin')+'<b>'+esc(L('stage.'+stageId(p)+'.s'))+'</b></span>':'';
+// 正在「亮相」的公司：对手这一拍的主角，否则轮到谁。顶栏小条和赛道标记跟着它高亮。
+const shownSeat=()=>s.phase==='ops'&&beat?beat.seat:s.phase==='ops'&&pending?pending.seat:['auction','ops','deploy'].includes(s.phase)?s.turn:-1;
+// 融资牌的效果按自己的阶梯动态写：下一级、到手资金、里程碑、期限。
+function cardEff(c){
+  if(c!=='raise')return L('card.'+c+'.effect');
+  const p=s.ps[ME];if(p.stage>=R.STAGES.length)return L('stage.ipo')+' ✓';
+  const st=R.STAGES[p.stage];
+  return L('stage.'+st.id)+' +'+R.raiseCash(p)+(p.down?' ('+L('stage.down')+')':'')+' · '+(st.req?reqText(st.req)+' · '+L('ui.nRounds',{n:st.term})+' · −'+st.pen+' AGI':'AGI ≥'+R.C.ipoAgi+' · '+L('stage.ipoEff'));
+}
+// 收支明细：本轮资金流水按类别逐行，收入在前、支出在后，最后是净变化（= 资金前后差）。
+const INC_ORDER=['base','served','annuity','nation','ipo','perk','contract','fin','fund','trade','sell','event'];
+function statement(p,extra=''){
+  const f=p.flow,ks=Object.keys(f).filter(k=>f[k]),pos=ks.filter(k=>f[k]>0).sort((a,b)=>(INC_ORDER.indexOf(a)+99)%99-(INC_ORDER.indexOf(b)+99)%99),neg=ks.filter(k=>f[k]<0);
+  const li=k=>'<li><em>'+L('flow.'+k)+'</em><b class="'+(f[k]>0?'up':'dn')+'">'+(f[k]>0?'+':'−')+Math.abs(f[k])+'</b></li>';
+  const net=p.cash-p.cash0;
+  return '<div class="stmt"><ul><li class="h">'+ic('up')+L('ui.inc')+'</li>'+(pos.map(li).join('')||'<li><em>—</em></li>')+'</ul><ul><li class="h">'+ic('down')+L('ui.exp')+'</li>'+(neg.map(li).join('')||'<li><em>—</em></li>')+'</ul>'+extra+
+    '<p class="net">'+ic('coin')+'<em>'+L('ui.net')+'</em><b class="'+(net<0?'dn':'up')+'">'+(net<0?'−':'+')+Math.abs(net)+'</b><small>'+p.cash0+' → '+p.cash+'</small></p></div>';
+}
+// 本轮预计收入（按当前市占与闲置算力），明细行与结算时入账的一致。
+function projLines(p){const x=R.incomeLines(s,p);return Object.entries(x.lines).filter(([,v])=>v).map(([k,v])=>L('flow.'+k)+' '+(v>0?'+':'−')+Math.abs(v)).join(' · ')+(x.lost?' · '+L('ui.lostIncome',{n:x.lost,c:x.lostCash}):'')}
 const agiChip=x=>'<span class="ach '+(x.n<0?'neg':'')+'" title="'+esc(agiLabel(x))+'">'+esc(agiLabel(x))+'<b>'+(x.n>0?'+':'−')+Math.abs(x.n)+'</b></span>';
 
 // ---------- 顶部：轮次 · AGI 赛道 · 灭世风险 · 设置 ----------
 function track(){
-  const g=R.C.goal,rk=R.ranks(s),acting=['auction','ops','deploy'].includes(s.phase)?s.turn:-1;
+  const g=R.C.goal,rk=R.ranks(s),acting=shownSeat(),so=sotaSeat();
   // 分数接近（差 < 9）的标记归成一簇，簇内横向排开（--dx 是相对真实位置的偏移，单位为标记宽），轨道高度不变。
   // 簇靠近左端（距离 < 簇宽）向右展开，靠近右端向左展开，中间则居中展开。
   // 归簇阈值按像素算：两枚标记中心距小于一枚标记宽（约 52px）就归簇，窄屏和宽屏一样不重叠。
@@ -115,21 +143,21 @@ function track(){
   for(const g of groups){const pos=s.ps[g[0]].agi*100/R.C.goal,k=g.length,base=pos<k*th/2?0:pos>100-k*th/2?-(k-1):-(k-1)/2;g.forEach((i,j)=>{dx[i]=base+j})}
   const ticks=[0,20,40,60,80,100].map(v=>'<i class="tick" style="left:'+v*100/g+'%"><em>'+v+'</em></i>').join('');
   const mk=s.ps.map((p,i)=>'<button class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';left:'+Math.min(100,p.agi*100/g)+'%;--dx:'+dx[i]+'" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'" aria-label="'+esc(nm(i)+' · AGI '+p.agi)+'">'+
-    '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b>'+(p.jobs.length?'<i class="jdot" aria-hidden="true"></i>':'')+'</button>').join('');
+    '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b>'+(so===i?'<i class="msota" title="'+esc(L('tip.sota'))+'">'+ic('sota')+'</i>':'')+(p.jobs.length?'<i class="jdot" aria-hidden="true"></i>':'')+'</button>').join('');
   return '<div class="race" role="group" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+p.agi).join(', '))+'">'+
     '<div class="rail0"><i class="zone" style="left:'+R.C.warn*100/g+'%" title="'+esc(L('tip.zone',{n:R.C.warn}))+'"><em>'+ic('crown')+R.C.warn+'</em></i>'+ticks+'</div>'+mk+'</div>';
 }
 // 各家常驻小条：行动顺序、资金、市占（超出推理上限标红）、模型能力 / 对齐、在训进度点、攻关标记。点开看详情。
 function opps(){
-  const order=s.order||R.turnOrder(s),acting=['auction','ops','deploy'].includes(s.phase)?s.turn:-1;
+  const order=s.order||R.turnOrder(s),acting=shownSeat(),so=sotaSeat();
   return '<div class="opps" aria-label="'+esc(L('ui.order'))+'">'+order.map(i=>{
     const p=s.ps[i],short=p.share>R.serveCap(p);
     // 在训进度点：工期 ≤ 6 轮画点，更长的只写剩余轮数。
     const pips=p.jobs.filter(j=>j.kind==='train').map(j=>j.plan.rounds>6?kv('rocket','',j.left,'',L('ui.inTrain')+' · '+L('ui.left')+' '+j.left):'<span class="pips" title="'+esc(L('ui.inTrain')+' · '+L('ui.left')+' '+j.left)+'">'+Array.from({length:j.plan.rounds},(_,k)=>'<i class="'+(k<j.plan.rounds-j.left?'on':'')+'"></i>').join('')+'</span>').join('');
-    const prob=p.jobs.some(j=>j.kind==='prob')?'<span class="pb" title="'+esc(L('ui.inProb'))+'">'+ic('atom')+'</span>':'';
+    const np=p.jobs.filter(j=>j.kind==='prob').length,prob=np?'<span class="pb" title="'+esc(L('ui.inProb')+' × '+np)+'">'+ic('atom')+(np>1?'<b>'+np+'</b>':'')+'</span>':'';
     return '<button class="oc'+(i===ME?' me':'')+(acting===i?' turn':'')+'" data-act="seatinfo" data-seat="'+i+'" style="--c:'+color(p.f)+'" title="'+esc(nm(i))+'">'+
       '<span class="ord" title="'+esc(L('ui.order'))+'">'+(order.indexOf(i)+1)+'</span>'+logo(p.f)+'<b class="ocn">'+esc(nm(i))+'</b>'+kv('coin',L('ui.cash'),p.cash)+kv('share',L('ui.share'),p.share+'%',short?'bad':'',short?L('ui.short'):L('ui.share'))+
-      capSafe(p.model)+pips+prob+'</button>'}).join('')+'</div>';
+      capSafe(p.model)+(so===i?sotaTag('mini'):'')+stageTag(p)+pips+prob+'</button>'}).join('')+'</div>';
 }
 function band(){
   if(view==='setup'){$('#band').innerHTML='';return}
@@ -144,11 +172,19 @@ const gearBtn=()=>btn('gear','','settings',{tip:L('ui.settings'),cls:'gear'});
 
 // ---------- 底部左：我的状态 ----------
 function obligations(p){
-  return p.contracts.map(c=>'<span class="ob '+(left(c)<=1?'due':'')+'" title="'+esc((c.src==='fin'?L('card.'+c.card+'.name'):L('client.'+c.client))+' · '+reqText(c.req)+(c.rew?' → '+rewText(c.rew):'')+' · '+penText(c.pen))+'">'+
+  return p.contracts.map(c=>'<span class="ob '+(left(c)<=1?'due':'')+'" title="'+esc((c.src==='fin'?L('stage.'+c.card):L('client.'+c.client))+' · '+reqText(c.req)+(c.rew?' → '+rewText(c.rew):'')+' · '+penText(c.pen))+'">'+
     ic(c.src==='fin'?'coin':'sign')+ic(REQ_IC[c.req.k])+'<b>'+c.req.n+'</b><i>'+ic('clock')+left(c)+'</i></span>').join('');
 }
-function modelCard(m,f,cls=''){
-  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(mname(m)):L('ui.noModel'))+'</b><span class="kvs">'+capSafe(m)+'</span></div>';
+function modelCard(m,f,cls='',sota=false){
+  return '<div class="mcard0 '+cls+'" style="--c:'+color(f)+'">'+logo(f)+'<b>'+(m?esc(mname(m)):L('ui.noModel'))+'</b>'+(sota?sotaTag('mini'):'')+'<span class="kvs">'+capSafe(m)+'</span></div>';
+}
+// 状态区的「我在做什么」：训练进度点 + 攻关题数，点开看详情。操作阶段的详情在中央训练 / 攻关页签里。
+function jobBadges(i){
+  const p=s.ps[i],tr=p.jobs.find(j=>j.kind==='train'),np=p.jobs.filter(j=>j.kind==='prob');
+  if(!tr&&!np.length)return '';
+  const t=tr?'<span class="jb" title="'+esc(L('ui.trainRun')+' · '+L('ui.left')+' '+tr.left)+'">'+ic('rocket')+'<span class="pips">'+Array.from({length:Math.min(6,tr.plan.rounds)},(_,k)=>'<i class="'+(k<tr.plan.rounds-tr.left?'on':'')+'"></i>').join('')+'</span><b>'+tr.left+'</b></span>':'';
+  const pr=np.map(j=>'<span class="jb" title="'+esc(pname(j.pid)+' · '+j.progress+'/'+j.work)+'">'+ic('atom')+'<span class="jbar"><i style="width:'+Math.min(100,Math.round(j.progress*100/j.work))+'%"></i></span></span>').join('');
+  return '<button class="jbs" data-act="seatinfo" data-seat="'+i+'" title="'+esc(L('ui.jobs'))+'" aria-label="'+esc(L('ui.jobs'))+'">'+t+pr+'</button>';
 }
 // 在做的项目：训练与攻关。full 为真是自己（全部明细 + 放弃键）；对手只给公开信息：团队、算力总数、剩余轮数、攻关进度（数据星级和预测增幅不公开）。
 function jobsView(i,full){
@@ -172,24 +208,30 @@ function jobsView(i,full){
 }
 function seatInfo(i){
   const p=s.ps[i];
-  dialog(esc(nm(i)),logo(p.f)+flag(natOf(p.f)),modelCard(p.model,p.f)+'<p class="kvs">'+kv('coin',L('ui.cash'),p.cash)+kv('share',L('ui.share'),p.share+'%')+kv('crown','AGI',p.agi)+'</p>'+
+  dialog(esc(nm(i)),logo(p.f)+flag(natOf(p.f)),modelCard(p.model,p.f,'',sotaSeat()===i)+'<p class="kvs">'+kv('coin',L('ui.cash'),p.cash)+kv('share',L('ui.share'),p.share+'%')+kv('crown','AGI',p.agi)+stageTag(p)+'</p>'+
     (jobsView(i,i===ME)||'<p class="usage">'+ic('clock')+'—</p>'),'',{kind:'seat',i});
 }
-function abandonDlg(){
-  const j=s.ps[ME].jobs.find(j=>j.kind==='prob');if(!j)return;
+function abandonDlg(pid){
+  const j=s.ps[ME].jobs.find(j=>j.kind==='prob'&&j.pid===pid);if(!j)return;
   dialog(esc(L('act.abandon')),ic('atom'),'<p><b>'+esc(pname(j.pid))+'</b></p><p class="kvs">'+kv('ops',L('ui.progress'),j.progress+'/'+j.work+' → 0','bad')+kv('ops',L('ui.ap'),'−1')+'</p><p>'+esc(L('ui.lost'))+'</p>',
-    btn('x',L('ui.abandon'),'abandonGo',{cls:'sm go'}),{kind:'abandon'});
+    btn('x',L('ui.abandon'),'abandonGo',{cls:'sm go',attrs:'data-pid="'+pid+'"'}),{kind:'abandon',pid});
+}
+function quitDlg(){
+  const j=s.ps[ME].jobs.find(j=>j.kind==='train');if(!j)return;
+  dialog(esc(L('act.quit')),ic('rocket'),'<p class="kvs">'+kv('clock',L('ui.left'),j.left)+kv('db','',j.plan.qs.map(q=>q+'★→'+(q>1?q-1+'★':'×')).join(' '),'bad',L('lib.data'))+kv('ops',L('ui.ap'),'−1')+'</p><p>'+esc(L('ui.quitLost'))+'</p>',
+    btn('x',L('act.quit'),'quitGo',{cls:'sm go'}),{kind:'quit'});
 }
 function me(){
-  const p=s.ps[ME],rk=R.ranks(s)[ME],lim=R.serveCap(p);
+  const p=s.ps[ME],rk=R.ranks(s)[ME],lim=R.serveCap(p),inc=R.incomeLines(s,p);
   const acting=['auction','ops','deploy'].includes(s.phase)&&s.turn===ME;
   return '<section class="mystat'+(acting?' turn':'')+'" aria-label="'+esc(L('ui.me'))+'" style="--c:'+color(p.f)+'">'+
     '<div class="who">'+logo(p.f)+'<b class="disp">'+esc(nm(ME))+'</b>'+flag(natOf(p.f))+'</div>'+
     '<div class="cashbig" title="'+esc(L('ui.cash'))+'">'+ic('coin')+'<em>'+L('ui.cash')+'</em><b>'+p.cash+'</b></div>'+
     '<div class="ms'+(p.share>lim?' bad':'')+'" title="'+esc(L('tip.shareLim',{n:R.C.serve}))+'">'+ic('share')+'<em>'+L('ui.share')+'</em><b>'+p.share+'%</b><small>/'+lim+'%</small></div>'+
     '<div class="ms agi" title="'+esc('AGI / '+R.C.goal+' · #'+rk)+'">'+ic('crown')+'<em>AGI</em><b>'+p.agi+'</b><small>#'+rk+'</small></div>'+
-    (p.contracts.length?'<div class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</div>':'')+
-    modelCard(p.model,p.f,'mine')+jobsView(ME,true)+'</section>';
+    '<button class="ms inc'+(inc.lost?' bad':'')+'" data-act="proj" title="'+esc(L('ui.proj')+': '+projLines(p))+'" aria-label="'+esc(L('ui.proj')+' +'+inc.total)+'">'+ic('trend')+'<em>'+L('ui.income')+'</em><b>+'+inc.total+'</b></button>'+
+    (p.contracts.length?'<div class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</div>':'')+stageTag(p)+
+    modelCard(p.model,p.f,'mine',sotaSeat()===ME)+jobBadges(ME)+'</section>';
 }
 // 资源库：人才库 / 算力库 / 数据库 / 市场分析。hl 是正在拍的那一类；live 为真时资源牌可拖进训练台。
 function libs(hl,live,market=true){
@@ -218,13 +260,15 @@ function libs(hl,live,market=true){
     return tok('d',d.id,stars(d.q),tokTip('d',d.id)+(why?' · '+why:''),na?'na':inL?'in':full?'full':'',live,why);
   }).join('');
   const none='<small class="none">—</small>';
+  // 库存 n/上限（项目里的也算）。
+  const lim=k=>{const n=R.held[k](p),L0=R.LIMIT[k];return '<small class="lim'+(n>=L0?' full':'')+'" title="'+esc(L('ui.limitN',{n:L0}))+'">'+n+'/'+L0+'</small>'};
   const mod=(k,icon,title,extra,body,foot='')=>'<section class="lib '+(hl===k?'hl':'')+'" data-lib="'+k+'">'+head(icon,title,extra)+'<div class="tokens">'+(body||none)+'</div>'+foot+'</section>';
   const rivals=s.ps.map((q,i)=>i===ME?'':'<span class="rv0" title="'+esc(nm(i)+' '+q.share+'%')+'">'+logo(q.f)+'<b>'+q.share+'%</b></span>').join('');
   const served=Math.min(p.share,R.serveCap(p));
   const mk=market?'<section class="lib m '+(hl==='market'?'hl':'')+'">'+head('pie',L('lib.market'))+gauge(p)+
-    '<div class="kvs">'+kv('chip',L('ui.infer'),R.capacity(p),'cap',L('tip.infer'))+kv('trend',L('ui.income'),'+'+(R.C.income+Math.floor(served/5)),'',L('tip.income'))+'</div><div class="kvs">'+rivals+'</div></section>':'';
-  return '<div class="libs'+(live?' live':'')+'">'+mod('talent','user',L('lib.talent'),'<small>'+p.talents.length+'</small>',T)+
-    mod('compute','chip',L('lib.compute'),'<small>Σ'+R.computeTotal(p)+' · '+L('ui.infer')+' '+(pickV?capNow+'→'+capAfter:capNow)+'</small>',Cc,market?'':inferBox)+mod('data','db',L('lib.data'),'<small>'+R.stars(p)+'★</small>',Dd)+mk+'</div>';
+    '<div class="kvs">'+kv('chip',L('ui.infer'),R.capacity(p),'cap',L('tip.infer',{n:R.C.serve}))+kv('trend',L('ui.income'),'+'+R.incomeLines(s,p).total,'',L('ui.proj')+': '+projLines(p))+'</div><div class="kvs">'+rivals+'</div></section>':'';
+  return '<div class="libs'+(live?' live':'')+'">'+mod('talent','user',L('lib.talent'),lim('talent'),T)+
+    mod('compute','chip',L('lib.compute'),lim('compute')+'<small title="'+esc(L('tip.infer',{n:R.C.serve}))+'">'+L('ui.idle')+' '+(pickV?capNow+'→'+capAfter:capNow)+' · '+(capAfter*R.C.serve)+'%</small>',Cc,market?'':inferBox)+mod('data','db',L('lib.data'),lim('data')+'<small>'+R.stars(p)+'★</small>',Dd)+mk+'</div>';
 }
 const tok=(k,id,inner,tip,state,live,why='')=>{const dis=state==='busy'||state==='full'||state==='na';return '<button class="tok '+state+'" data-act="'+(live?'tok':'tinfo')+'" data-k="'+k+'" data-id="'+id+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"'+(live&&!dis?' draggable="true"':'')+(dis?' aria-disabled="true"':'')+(why?' data-why="'+esc(why)+'"':'')+'>'+inner+'</button>'};
 const tokTip=(k,id)=>{const p=s.ps[ME];
@@ -237,7 +281,7 @@ function dock(){
   const lot=s.phase==='auction'&&s.lots[s.lotIdx];
   const right=s.phase==='ops'&&!(s.mini&&s.mini.type==='resale')?handRow():libs(lot?lot.kind:s.mini?'compute':null,false);
   // 在做的项目：桌面上放在右栏顶部一条（不把「我的状态」撑高）；竖屏时在固定底栏「我的状态」里。
-  $('#dock').innerHTML=me()+'<div class="dockr">'+jobsView(ME,true)+right+'</div>';
+  $('#dock').innerHTML=me()+'<div class="dockr">'+right+'</div>';
 }
 
 // ---------- 场景 ----------
@@ -274,13 +318,33 @@ function overlay(){
   if(view==='game'&&s.phase==='auction'&&evSeen!==s.round&&s.ev){
     const n=R.EV_NAT[s.ev];
     h='<div class="evcard big"><span class="kind">'+ic('flag')+L('ui.round',{n:s.round})+'</span><h2>'+(n?flag(n):'')+esc(evName(s.ev))+'</h2><p class="flavor">'+esc(L('ev.'+s.ev+'.text'))+'</p><p class="eff">'+kv('check','',esc(L('ev.'+s.ev+'.effect')))+'</p>'+btn('check',L('ui.ok'),'evok',{cls:'go'})+'</div>';
+  }else if(view==='game'&&s.pend&&s.pend.length&&s.pend[0].seat===ME){h=chooser()}
+  else if(view==='game'&&aucDue()){h=aucSummary()}
+  else if(view==='game'&&depDue()){
+    const done=s.reveals.map(r=>r.seat).concat((s.solves||[]).map(x=>x.seat));
+    const last=beat&&s.plays[beat.k]?'<div class="tb">'+logo(s.ps[beat.seat].f)+actBody(s.plays[beat.k])+'</div>':'';
+    h='<div class="evcard big phb">'+last+'<span class="kind">'+ic('rocket')+L('ui.round',{n:s.round})+'</span><h2>'+L('ui.phaseTo',{p:L('phase.2')})+'</h2><p class="kvs">'+(done.length?done.map(i=>logo(s.ps[i].f)).join(''):'—')+'</p>'+btn('next',L('ui.continue'),'depok',{cls:'go'})+'</div>';
   }else if(view==='game'&&s.warned.length>warnSeen&&!(s.phase==='settle'&&dieShown!==s.round)){
     const i=s.warned[warnSeen],p=s.ps[i];
     h='<div class="evcard big warn" style="--c:'+color(p.f)+'"><span class="kind">'+ic('crown')+'AGI '+p.agi+' / '+R.C.goal+'</span><h2>'+logo(p.f)+esc(nm(i))+'</h2><p class="flavor">'+esc(L('ui.nearWin',{n:R.C.goal}))+'</p>'+btn('check',L('ui.ok'),'warnok',{cls:'go'})+'</div>';
   }
   if(o.dataset.h!==h){o.innerHTML=h;o.dataset.h=h;const t=o.querySelector('h2');o.setAttribute('aria-label',t?t.textContent:'');const b=o.querySelector('.go');if(b)b.focus()}o.hidden=!h;
 }
-const blocked=()=>!!(view==='game'&&s&&(s.phase==='auction'&&evSeen!==s.round&&s.ev||s.warned.length>warnSeen&&!(s.phase==='settle'&&dieShown!==s.round)));
+// 拍卖结束 / 进入部署：各一次阶段小结，点「继续」。
+const aucDue=()=>s.phase==='ops'&&aucSeen!==s.round&&!(s.pend&&s.pend.length);
+const depDue=()=>s.phase==='deploy'&&depSeen!==s.round&&!(s.pend&&s.pend.length);
+const blocked=()=>!!(view==='game'&&s&&(s.phase==='auction'&&evSeen!==s.round&&s.ev||s.pend&&s.pend.length&&s.pend[0].seat===ME||aucDue()||depDue()||s.warned.length>warnSeen&&!(s.phase==='settle'&&dieShown!==s.round)));
+// 弃牌选择：超出上限的那一类全部列出（带属性），新到的标出来；正好选够张数才能确认。
+function chooser(){
+  const x=s.pend[0],p=s.ps[ME],n=R.over(p,x.kind),ids=R.discardable(p,x.kind),newest=x.kind==='hand'?p.hand.length-1:x.kind==='talent'?p.talents[p.talents.length-1]:x.kind==='compute'?p.compute[p.compute.length-1].id:p.data[p.data.length-1].id;
+  dsel=dsel.filter(i=>ids.includes(i));
+  const item=id=>{const inner=x.kind==='hand'?'<b class="nm">'+esc(L('card.'+p.hand[id]+'.name'))+'</b><small>'+esc(cardEff(p.hand[id]))+'</small>':x.kind==='talent'?face(id)+'<b>'+esc(tname(id))+'</b>'+stats(R.talent(id))+'<small>'+ic('coin')+R.talent(id).wage+'</small>':x.kind==='compute'?poker(p.compute.find(c=>c.id===id)):stars(p.data.find(d=>d.id===id).q);
+    const isNew=id===newest||x.kind==='data'&&p.free&&p.free.id===id;
+    return '<button class="dpk '+x.kind+'" data-act="dpk" data-id="'+id+'" aria-pressed="'+dsel.includes(id)+'">'+inner+(isNew?'<span class="tag hi">'+ic('plus')+(x.kind==='data'&&p.free&&p.free.id===id?L('ui.freeData'):L('ui.incoming'))+'</span>':'')+'</button>'};
+  const kname=x.kind==='hand'?L('kind.hand'):L('lib.'+x.kind);
+  return '<div class="evcard big chooser"><span class="kind">'+ic('archive')+R.held[x.kind](p)+'/'+R.LIMIT[x.kind]+'</span><h2>'+esc(L('ui.discardT',{kind:kname}))+'</h2><div class="dpks">'+ids.map(item).join('')+'</div>'+
+    btn('archive',L('ui.discardN',{n}),'dgo',{cls:'go',off:dsel.length!==n,why:[dsel.length+'/'+n]})+'</div>';
+}
 
 // 开始页：公司按三国分组，组头是圆形国旗 + 国名 + 国家被动。
 function sSetup(){
@@ -312,9 +376,11 @@ function sAuction(lot,a,seller){
   if(lot.kind==='talent'){const t=R.talent(lot.id);sub='<div class="role">'+esc(trole(lot.id))+'</div>'+stats(t,true)+kv('coin',L('ui.wage'),t.wage,'',L('tip.wage'));use=USE.talent(t)}
   else if(lot.kind==='compute'){use=USE.compute(lot.card.v);sub=artSub('compute',lot.card.v)}
   else{use=USE.data(lot.q);sub='<div class="bigstars" aria-label="'+lot.q+'★">'+'<i>★</i>'.repeat(lot.q)+'<i class="off">★</i>'.repeat(R.C.maxStar-lot.q)+'</div>'+artSub('data',lot.q)}
-  const myTurn=s.turn===ME&&!blocked(),min=R.minBid(s);
+  const myTurn=s.turn===ME&&!blocked()&&!lotShow,min=R.minBid(s);
+  // 赢下会超库存上限：提示要弃 1 张（新到的也能弃）。
+  const overW=!resale&&R.held[lot.kind](me)>=R.LIMIT[lot.kind]||resale&&R.held.compute(me)>=R.LIMIT.compute?'<span class="tag warn" title="'+esc(L('ui.limitN',{n:R.LIMIT[lot.kind]}))+'">'+ic('archive')+L('ui.overWarn')+'</span>':'';
   const high=a.high>=0?'<em>'+L('ui.high')+'</em><span class="big">'+a.bid+'</span>'+logo(s.ps[a.high].f)+'<b class="disp">'+esc(nm(a.high))+'</b>':'<em>'+L('ui.startPrice')+'</em><span class="big start">'+a.cost+'</span>';
-  const bids=s.turn===ME?btn('gavel',L('ui.bid'),'bid',{num:min,tip:L('ui.bid')+' '+min,attrs:'data-amt="'+min+'"',off:!myTurn||me.cash<min,why:lack(min),cls:'turnbtn'})+
+  const bids=lotShow?'':s.turn===ME?btn('gavel',L('ui.bid'),'bid',{num:min,tip:L('ui.bid')+' '+min,attrs:'data-amt="'+min+'"',off:!myTurn||me.cash<min,why:lack(min),cls:'turnbtn'})+
     btn('gavel',L('ui.jump'),'bid',{num:min+2,tip:L('ui.jump')+' '+(min+2),attrs:'data-amt="'+(min+2)+'"',off:!myTurn||me.cash<min+2,why:lack(min+2)})+btn('x',L('ui.pass'),'pass',{off:!myTurn})+whyTags(lack(min)):
     '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   let queue;
@@ -328,8 +394,23 @@ function sAuction(lot,a,seller){
     }).join('')+'</div>').join('');
   return '<section class="scene auction">'+seats+
     '<div class="lot"><div class="high" aria-live="polite">'+high+'</div>'+
-    '<article class="lotcard"><div class="vis">'+lotVisual(lot)+'</div><span class="kind">'+ic(resale?'coin':KIND[lot.kind])+(resale?L('card.resale.name'):L('lib.'+lot.kind))+'</span><h2>'+esc(lotName(lot))+'</h2><div>'+sub+'<span class="price">'+ic('coin')+L('ui.startPrice')+' '+a.cost+'</span></div><p class="usage" title="'+esc(use)+'">'+esc(use)+'</p></article>'+
+    '<article class="lotcard"><div class="vis">'+lotVisual(lot)+'</div><span class="kind">'+ic(resale?'coin':KIND[lot.kind])+(resale?L('card.resale.name'):L('lib.'+lot.kind))+'</span><h2>'+esc(lotName(lot))+'</h2><div>'+sub+'<span class="price">'+ic('coin')+L('ui.startPrice')+' '+a.cost+'</span>'+overW+'</div><p class="usage" title="'+esc(use)+'">'+esc(use)+'</p></article>'+lotResult()+
     '<div class="bids">'+bids+'</div></div><div class="queue" aria-label="'+esc(L('ui.lots'))+'">'+evChip()+'<span class="lbl qtitle">'+ic('gavel')+L('ui.lots')+'</span>'+queue+'</div></section>';
+}
+
+// 刚结束的拍品：谁拍下、多少钱，或流拍。自己拍下的要点「继续」；只关别人的停一拍自动走，可点掉。
+function lotResult(){
+  if(!lotShow)return '';
+  const list=lotShow.idx.map(k=>s.lots[k]).filter(l=>l&&l.result);
+  const it=list.map(l=>{const r=l.result,thumb=l.kind==='talent'?face(l.id):l.kind==='compute'?poker(l.card):stars(l.q);
+    return '<div class="lr">'+thumb+'<b>'+esc(lotName(l))+'</b>'+(r.seat>=0?'<span class="tag hi">'+ic('gavel')+L('ui.sold')+'</span>'+logo(s.ps[r.seat].f)+'<b class="disp">'+esc(nm(r.seat))+'</b><span class="big">'+r.price+'</span>':'<span class="tag out">'+ic('x')+L('ui.unsold')+'</span>')+'</div>'}).join('');
+  return '<div class="lotres" data-act="lotok" role="button" tabindex="0" aria-live="polite">'+it+btn(lotShow.hold?'check':'next',lotShow.hold?L('ui.continue'):L('ui.skip'),'lotok',{cls:lotShow.hold?'go':'sm'})+'</div>';
+}
+// 拍卖结束小结：每家拿到了什么、花了多少。
+function aucSummary(){
+  const rows=s.order.map(i=>{const p=s.ps[i],got=s.lots.filter(l=>l.result&&l.result.seat===i);
+    return '<div class="asr" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b class="disp">'+esc(nm(i))+'</b><span class="got">'+(got.map(l=>'<span class="gi" title="'+esc(lotName(l)+' · '+l.result.price)+'">'+(l.kind==='talent'?face(l.id):l.kind==='compute'?poker(l.card):stars(l.q))+'<b>'+ic('coin')+l.result.price+'</b></span>').join('')||'<small>—</small>')+'</span></div>'}).join('');
+  return '<div class="evcard big asum"><span class="kind">'+ic('gavel')+L('ui.round',{n:s.round})+'</span><h2>'+L('ui.auctionEnd')+'</h2><div class="asrows">'+rows+'</div>'+btn('next',L('ui.continue'),'aucok',{cls:'go'})+'</div>';
 }
 
 // ---------- 操作阶段 ----------
@@ -341,7 +422,8 @@ function playLine(x){
   if(d.pid)p.prob=pname(d.pid);
   if(d.client!=null)p.client=L('client.'+d.client);
   if(d.card)p.cardName=L('card.'+d.card+'.name');
-  if(d.req)p.req=reqText(d.req);
+  if(d.k==='fin'){p.stage=L('stage.'+d.stage);p.req=d.req?reqText(d.req):L('stage.ipoEff')}
+  else if(d.req)p.req=reqText(d.req);
   return L('play.'+d.k,p);
 }
 const playTitle=x=>x.t==='card'?L('card.'+x.card+'.name'):L('act.'+x.t);
@@ -369,8 +451,10 @@ function sBench(){
   const team='<div class="wells team" data-drop="t">'+sel.team.map(t=>tok('t',t,face(t)+stats(R.talent(t)),tokTip('t',t),settle==='t'+t?'landed':'',true)).join('')+well.repeat(Math.max(0,4-sel.team.length))+'</div>';
   const cs=sel.compute.map(id=>p.compute.find(c=>c.id===id)).sort((a,b)=>b.v-a.v),ds=sel.data.map(id=>p.data.find(d=>d.id===id)).sort((a,b)=>b.q-a.q);
   const x=prob?R.attackPlan(s,ME,bench.pid,sel.team,sel.compute):R.plan(s,ME,sel.team,sel.compute,sel.data),has=sel.team.length>0;
-  const modes='<div class="modes" role="tablist">'+btn('rocket',L('ui.train'),'mode',{attrs:'data-m="train" role="tab" aria-selected="'+!prob+'"',cls:'sm tab'})+
-    btn('atom',pb?pname(pb.id):L('ui.attack'),'mode',{attrs:'data-m="prob" role="tab" aria-selected="'+prob+'"',cls:'sm tab',tip:L('ui.attack')})+'</div>';
+  const tr=p.jobs.find(j=>j.kind==='train'),atk=p.jobs.filter(j=>j.kind==='prob');
+  const modes='<div class="modes" role="tablist">'+btn('rocket',L('ui.train'),'mode',{attrs:'data-m="train" role="tab" aria-selected="'+!prob+'"',cls:'sm tab',num:tr?tr.left:null,tip:L('ui.train')+(tr?' · '+L('ui.left')+' '+tr.left:'')})+
+    btn('atom',L('ui.attack'),'mode',{attrs:'data-m="prob" role="tab" aria-selected="'+prob+'"',cls:'sm tab',num:atk.length||null,tip:L('ui.attack')+(atk.length?' × '+atk.length:'')})+'</div>';
+  if(!prob&&tr)return '<section class="panel bench run" id="line">'+modes+trainRun(tr)+'</section>';
   const slots='<div class="slots'+(prob?' two':'')+'">'+
     '<div class="slot">'+head('user',L('ui.team'),'<small>'+sel.team.length+'/4</small>')+team+'</div>'+
     '<div class="slot">'+head('chip',L('lib.compute'))+pile('c',cs,cs.length?poker(cs[0]):'',x.C+'')+'</div>'+
@@ -399,12 +483,36 @@ function sBench(){
   // 推理预警：投进去的算力本轮不能做推理。
   const after=prob?Math.max(0,R.capacity(p)-x.C):x.capAfter,short=p.share>after*R.C.serve;
   const warn='<div class="infwarn '+(short?'bad':'')+'" title="'+esc(L('tip.inferAfter',{a:R.capacity(p),b:after,l:after*R.C.serve,s:p.share}))+'">'+ic(short?'skull':'chip')+
-    '<span>'+L('ui.inferLine')+' <b>'+R.capacity(p)+' → '+after+'</b></span><span>'+L('ui.serveAfter')+' <b>'+after*R.C.serve+'%</b></span><span>'+L('ui.shareNow')+' <b>'+p.share+'%</b></span>'+
+    '<span>'+L('ui.inferLine')+' <b>'+R.capacity(p)+' → '+after+'</b></span><span>'+L('ui.serves')+' <b>'+after*R.C.serve+'%</b></span><span>'+L('ui.shareNow')+' <b>'+p.share+'%</b></span>'+
     (short?'<strong>'+L('ui.lose',{n:p.share-after*R.C.serve})+'</strong>':'')+'<span class="note">'+L('ui.noServe')+'</span></div>';
   const combos=prob?'':'<div class="combos">'+[['ER','eng','res','cap'],['RS','res','safe','safe'],['ES','eng','safe','time']].map(([id,a,b,e])=>'<span class="combo '+(x.combos.includes(id)?'on':'off')+'" title="'+esc(L('tip.combo'))+'">'+L('stat.'+a+'1')+'+'+L('stat.'+b+'1')+'<b>'+L('combo.'+id)+'</b></span>').join('')+'</div>';
   const go=prob?btn('atom',L('ui.attackGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw}):btn('play',L('ui.trainGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw});
-  return '<section class="panel bench" id="line">'+modes+slots+'<div class="fore">'+fore+'</div>'+(prob?'':rule)+warn+
+  return '<section class="panel bench" id="line">'+modes+(prob?attempts():'')+(prob?'<h4 class="sub">'+ic('plus')+L('ui.newAttempt')+(pb?' · '+esc(pname(pb.id)):'')+'</h4>':'')+slots+'<div class="fore">'+fore+'</div>'+(prob?'':rule)+warn+
     '<div class="launch">'+combos+'<span class="lbtn">'+btn('x','','clear',{tip:L('ui.clear'),cls:'sm',off:!(sel.team.length+sel.compute.length+sel.data.length),why:[L('why.emptyBench')]})+whyTags(lw)+go+'</span></div></section>';
+}
+// 正在跑的训练：团队、算力、数据、进度、剩余轮数、预计能力 / 对齐、何时完工、放弃训练。
+function trainRun(j){
+  const p=s.ps[ME],csum=j.compute.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean).reduce((n,c)=>n+c.v,0),done=j.plan.rounds-j.left;
+  const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null),bc=base?base.cap:0,bs=base?base.safe:0;
+  const myTurn=s.phase==='ops'&&s.turn===ME&&!pending&&!s.mini,w=myTurn?R.blockers(s,ME,{t:'quit'}):[{k:'turn'}];
+  return '<div class="trun"><div class="jfaces big">'+j.team.map(t=>'<span title="'+esc(talentTip(t))+'">'+face(t)+stats(R.talent(t))+'</span>').join('')+'</div>'+
+    '<div class="kvs">'+kv('chip',L('lib.compute'),csum,'cap')+kv('db',L('lib.data'),j.plan.qs.map(q=>q+'★').join(' ')+' → '+j.plan.q+'★')+'</div>'+
+    '<div class="tprog"><span class="jbar"><i style="width:'+Math.round(done*100/j.plan.rounds)+'%"></i></span>'+kv('clock',L('ui.left'),L('ui.nRounds',{n:j.left}))+'</div>'+
+    '<div class="kvs">'+kv('bolt',L('ui.predCap'),bc+' → '+(bc+j.plan.gains[0])+'–'+(bc+j.plan.gains[5]),'cap',L('tip.capGain'))+kv('shield',L('ui.predSafe'),bs+' → '+(bs+j.plan.align+j.red),'sf',L('tip.safeGain'))+'</div>'+
+    '<p class="when">'+ic('rocket')+L('ui.doneAt',{r:s.round+j.left-1})+'</p>'+
+    '<div class="row">'+btn('x',L('act.quit'),'quit',{cls:'sm',off:w.length>0,why:w})+'</div></div>';
+}
+// 攻关中的各道题：题目、团队、算力、进度 / 工作量、预计轮数、同题对手进度、放弃。
+function attempts(){
+  const p=s.ps[ME],list=p.jobs.filter(j=>j.kind==='prob');if(!list.length)return '';
+  const myTurn=s.phase==='ops'&&s.turn===ME&&!pending&&!s.mini;
+  return '<div class="atts">'+list.map(j=>{
+    const csum=j.compute.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean).reduce((n,c)=>n+c.v,0),left=Math.ceil((j.work-j.progress)/Math.max(1,j.rate));
+    const w=myTurn?R.blockers(s,ME,{t:'abandon',pid:j.pid}):[{k:'turn'}];
+    const riv=s.ps.map((q,i)=>i===ME?'':q.jobs.filter(x=>x.kind==='prob'&&x.pid===j.pid).map(x=>'<span class="atk" title="'+esc(nm(i)+' '+x.progress+'/'+x.work)+'">'+logo(q.f)+'<i style="width:'+Math.min(100,x.progress*100/x.work)+'%"></i></span>').join('')).join('');
+    return '<div class="att"><b class="jt">'+ic('atom')+'<span>'+esc(pname(j.pid))+'</span></b><span class="jfaces">'+j.team.map(t=>'<span title="'+esc(tname(t))+'">'+face(t)+'</span>').join('')+'</span>'+
+      kv('chip','',csum,'jc',L('lib.compute'))+'<span class="jbar"><i style="width:'+Math.min(100,Math.round(j.progress*100/j.work))+'%"></i></span>'+kv('ops','',j.progress+'/'+j.work,'',L('ui.progress'))+kv('clock','',left,'',L('ui.rounds'))+
+      (riv?'<span class="riv" title="'+esc(L('ui.rivalProg'))+'">'+riv+'</span>':'')+btn('x','','abandon',{cls:'sm',attrs:'data-pid="'+j.pid+'"',off:w.length>0,why:w,tip:L('act.abandon')})+'</div>'}).join('')+'</div>';
 }
 // 市场：每家已部署模型 + 市占饼图（含未占领）。
 function pie(shares){
@@ -414,6 +522,14 @@ function pie(shares){
     const d=x.v>=100?'M50 10a40 40 0 1 1 0 80a40 40 0 1 1 0-80z':'M50 50L'+P(a)+'A40 40 0 '+big+' 1 '+P(b)+'z';a=b;
     return '<path d="'+d+'" fill="'+x.c+'"><title>'+esc(x.t)+'</title></path>'}).join('');
   return '<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="'+esc(seg.map(x=>x.t).join(', '))+'">'+paths+'<circle cx="50" cy="50" r="17" fill="var(--card)"/></svg>';
+}
+// 常驻市场块：模型榜（按能力排名；模型名、能力、对齐、市占、可服务上限）+ 市占饼图。
+function board(shares=s.ps.map(p=>p.share)){
+  const so=sotaSeat(),order=s.ps.map((_,i)=>i).sort((a,b)=>(s.ps[b].model?s.ps[b].model.cap:-1)-(s.ps[a].model?s.ps[a].model.cap:-1)||(s.ps[a].model?s.ps[a].model.safe:0)-(s.ps[b].model?s.ps[b].model.safe:0));
+  const rows=order.map((i,k)=>{const p=s.ps[i],cap=R.serveCap(p),short=shares[i]>cap;
+    return '<div class="lbrow'+(i===ME?' me':'')+'" style="--c:'+color(p.f)+'" title="'+esc(nm(i))+'"><span class="rk">'+(p.model?k+1:'–')+'</span>'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b>'+(so===i?sotaTag('mini'):'')+
+      '<span class="kvs">'+capSafe(p.model)+'</span><span class="pct'+(short?' bad':'')+'" title="'+esc(L('ui.share')+' / '+L('ui.serves'))+'">'+shares[i]+'%<small>/'+cap+'%</small></span></div>'}).join('');
+  return '<section class="mkt" aria-label="'+esc(L('ui.leader'))+'">'+pie(shares)+'<div class="lbrows">'+rows+'</div></section>';
 }
 function market(shares=s.ps.map(p=>p.share)){
   const rows=s.ps.map((p,i)=>'<div class="mrow" style="--c:'+color(p.f)+'">'+logo(p.f)+'<b>'+(p.model?esc(mname(p.model)):'—')+'</b><span class="pct">'+shares[i]+'%</span><span class="kvs">'+capSafe(p.model)+'</span></div>').join('');
@@ -446,13 +562,36 @@ function sOps(){
   const rail=evChip()+'<span class="lbl">'+ic('cards')+L('ui.plays')+'</span>'+s.plays.map((x,k)=>'<button class="play" data-act="playinfo" data-k="'+k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(playTitle(x)+' · '+playLine(x))+'">'+logo(s.ps[x.seat].f)+'<b>'+esc(playTitle(x))+(x.target!=null?ic('right')+logo(s.ps[x.target].f):'')+'</b><small>'+esc(playLine(x))+'</small></button>').join('')+
     (pending?'<div class="play reveal" style="--c:'+color(s.ps[pending.seat].f)+'">'+logo(s.ps[pending.seat].f)+'<b>'+ic('cards')+esc(playTitle(pending))+(pending.target!=null?ic('right')+logo(s.ps[pending.target].f):'')+'</b><small>'+(pending.t==='card'?esc(L('card.'+pending.card+'.effect')):'')+'</small></div>':
      s.turn>=0?'<div class="play next" style="--c:'+color(s.ps[s.turn].f)+'">'+logo(s.ps[s.turn].f)+'<b>'+(s.mini?L('ui.nego'):s.turn===ME?L('ui.yourTurn'):'…')+'</b></div>':'');
-  const tabs=[['market','pie'],['contracts','sign'],['problems','atom']];
+  const tabs=[['contracts','sign'],['problems','atom']];if(tab==='market')tab='contracts';
   const held=p.contracts.filter(c=>c.src==='offer'),taken=s.offers.filter(k=>!k).length;
-  const body=tab==='market'?market():tab==='contracts'?
+  const body=tab==='contracts'?
     held.map(k=>offerCard(k,-1-p.contracts.indexOf(k),true)).join('')+s.offers.map((k,i)=>k?offerCard(k,i,false):'').join('')+(taken?'<p class="lbl">'+ic('x')+taken+'</p>':''):probList();
-  const side='<aside class="panel side"><div class="tabs" role="tablist">'+tabs.map(([k,icn])=>btn(icn,L('tab.'+k),'tab',{cls:'sm tab',attrs:'data-t="'+k+'" role="tab" aria-selected="'+(tab===k)+'"'})).join('')+'</div><div class="tabbody">'+body+'</div></aside>';
+  const side='<aside class="panel side">'+board()+'<div class="tabs" role="tablist">'+tabs.map(([k,icn])=>btn(icn,L('tab.'+k),'tab',{cls:'sm tab',attrs:'data-t="'+k+'" role="tab" aria-selected="'+(tab===k)+'"'})).join('')+'</div><div class="tabbody">'+body+'</div></aside>';
   return '<section class="scene ops"><div class="rail" aria-label="'+esc(L('ui.plays'))+'" aria-live="polite">'+rail+'</div>'+
-    '<aside class="panel libcol">'+libs(null,true,false)+'</aside>'+sBench()+side+(s.mini&&s.mini.type==='rent'?rentPanel():'')+'</section>';
+    '<aside class="panel libcol">'+libs(null,true,false)+'</aside>'+sBench()+turnStage()+side+(s.mini&&s.mini.type==='rent'?rentPanel():'')+'</section>';
+}
+// 对手回合的桌面中央：谁在行动（标识、名字、剩余行动），以及这一步做了什么（卡面 / 团队 / 目标 / 前 → 后）。点它看详情；可跳过、可快进。
+function actBody(x){
+  const p=s.ps[x.seat],d=x.d||{},team=d.team?'<span class="jfaces big">'+d.team.map(t=>'<span title="'+esc(tname(t))+'">'+face(t)+'</span>').join('')+'</span>':'';
+  const fx=(x.fx||[]).filter(f=>f.k!=='ap').map(f=>'<li>'+logo(s.ps[f.seat].f)+'<em>'+L('fx.'+f.k)+'</em><span>'+f.from+'</span>'+ic('right')+'<b class="'+(f.to>f.from?'up':'dn')+'">'+f.to+'</b></li>').join('');
+  let main='';
+  if(x.t==='card'||x.t==='sell'){const c=x.card,k=R.CARDS[c];
+    main='<div class="card hcard big'+(k.fin?' fin':'')+'"><div class="hd"><b class="nm">'+esc(L('card.'+c+'.name'))+'</b><span class="cost">'+ic('coin')+k.cost+'</span></div><p class="eff">'+esc(x.t==='sell'?L('ui.sell')+' +'+R.C.sell:L('card.'+c+'.effect'))+'</p></div>'+
+      (x.target!=null?'<span class="tgt">'+ic('right')+logo(s.ps[x.target].f)+'<b>'+esc(nm(x.target))+'</b></span>':'');
+  }else if(d.k==='train')main=team+'<span class="kvs">'+kv('chip',L('lib.compute'),d.c,'cap')+kv('db',L('lib.data'),d.q+'★')+kv('clock',L('ui.rounds'),d.r)+'</span>';
+  else if(d.k==='attack'||d.k==='abandon')main='<b class="pn">'+ic('atom')+esc(pname(d.pid))+'</b>'+team+'<span class="kvs">'+(d.k==='attack'?kv('chip',L('lib.compute'),d.c,'cap')+kv('ops',L('ui.rate'),d.rate+'/'+d.work):kv('ops',L('ui.progress'),d.n+'/'+d.work+' → 0','bad'))+'</span>';
+  else if(d.k==='quit')main='<b class="pn">'+ic('rocket')+L('act.quit')+'</b>'+team;
+  else if(d.k==='contract'){const c=s.ps[x.seat].contracts.find(c=>c.client===d.client&&c.src==='offer');main='<b class="pn">'+ic('sign')+esc(L('client.'+d.client))+'</b>'+(c?'<span class="kvs">'+kv(REQ_IC[c.req.k],L('ui.req'),esc(reqText(c.req)))+kv(REW_IC[c.rew.k],L('ui.rew'),esc(rewText(c.rew)))+'</span>':'')}
+  else if(x.t==='end')main='<b class="pn">'+ic('flag')+L('act.end')+'</b>';
+  return (x.t==='card'||x.t==='sell'?'':'<h3>'+esc(playTitle(x))+'</h3>')+main+(x.d&&x.t!=='end'?'<p class="pl">'+esc(playLine(x))+'</p>':'')+(fx?'<ul class="fx">'+fx+'</ul>':'');
+}
+function turnStage(){
+  if(s.phase!=='ops'||!(beat||pending&&s.ps[pending.seat].bot)||s.mini)return '';
+  const seat=beat?beat.seat:pending.seat,p=s.ps[seat],x=beat?s.plays[beat.k]:null;
+  const ap='<span class="kv" title="'+esc(L('ui.apLeft'))+'"><span class="pips">'+Array.from({length:Math.max(R.C.ap,p.ap)},(_,k)=>'<i class="'+(k<p.ap?'on':'')+'"></i>').join('')+'</span></span>';
+  return '<section class="panel tstage" style="--c:'+color(p.f)+'" aria-live="polite" aria-label="'+esc(nm(seat))+'"><div class="th">'+logo(p.f)+'<b class="disp">'+esc(nm(seat))+'</b>'+(sotaSeat()===seat?sotaTag('mini'):'')+ap+
+    '<span class="tctl">'+btn('ff',speed<1?'3×':'1×','ff',{cls:'sm'+(speed<1?' on':''),tip:L('ui.ff')})+(beat?btn(beat.hold?'check':'next',beat.hold?L('ui.continue'):'','skip',{cls:'sm'+(beat.hold?' go':''),tip:beat.hold?L('ui.continue'):L('ui.skip')}):'')+'</span></div>'+
+    (x?'<div class="tb" data-act="playinfo" data-k="'+beat.k+'" role="button" tabindex="0" title="'+esc(playTitle(x))+'">'+actBody(x)+'</div>'+(beat.hold?'':'<i class="tbar" style="--d:'+beat.dur+'ms"></i>'):'<div class="tb think"><span class="dots"><i></i><i></i><i></i></span></div>')+'</section>';
 }
 // 手牌（底部右）：不能打的牌照样能变卖；打出键置灰并写明原因。
 function handRow(){
@@ -462,12 +601,12 @@ function handRow(){
     const need=L('card.'+c+'.need'),when=L('card.'+c+'.when');
     return '<div class="card hcard'+(k.fin?' fin':'')+'" data-act="info" data-card="'+c+'" tabindex="0" role="button" aria-label="'+esc(L('card.'+c+'.name'))+'">'+
       '<div class="hd"><b class="nm">'+esc(L('card.'+c+'.name'))+'</b><span class="cost" title="'+esc(L('ui.cost'))+'">'+ic('coin')+k.cost+'</span></div>'+
-      '<p class="eff">'+esc(L('card.'+c+'.effect'))+'</p>'+
+      '<p class="eff">'+esc(cardEff(c))+'</p>'+
       '<div class="meta"><span class="mchip" title="'+esc(L('ui.needCond')+'：'+need)+'">'+ic('check')+'<span>'+esc(need)+'</span></span><span class="mchip" title="'+esc(L('ui.when')+'：'+when)+'">'+ic('clock')+'<span>'+esc(when)+'</span></span></div>'+
       '<div class="whyline">'+(myTurn&&!ok?whyTags(w.slice(0,1)):'')+'</div>'+
       '<div class="acts">'+btn('play',L('ui.play'),'play',{attrs:'data-card="'+c+'"',off:!ok,why:w,cls:'go'})+(sellArm===c?btn('check',L('ui.confirm'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',cls:'sellb arm'}):btn('coin',L('ui.sell'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',off:!myTurn,why:[{k:'turn'}],cls:'sellb'}))+'</div></div>'}).join('');
   const turnbox='<div class="turnbox"><span class="kv" title="'+esc(L('ui.ap'))+'"><em>'+L('ui.ap')+'</em><span class="pips">'+Array.from({length:Math.max(R.C.ap,p.ap)},(_,k)=>'<i class="'+(k<p.ap?'on':'')+'"></i>').join('')+'</span></span>'+btn('flag',L('ui.end'),'end',{cls:'turnbtn',off:!myTurn,why:R.blockers(s,ME,{t:'end'})})+'</div>';
-  return '<div class="handrow"><div class="hand" aria-label="'+esc(L('ui.hand'))+'">'+(hand||'<span class="lbl">'+ic('cards')+'—</span>')+'</div>'+turnbox+'</div>';
+  return '<div class="handrow"><small class="lim hlim'+(p.hand.length>=R.LIMIT.hand?' full':'')+'" title="'+esc(L('ui.hand')+' · '+L('ui.limitN',{n:R.LIMIT.hand}))+'">'+ic('cards')+p.hand.length+'/'+R.LIMIT.hand+'</small><div class="hand" aria-label="'+esc(L('ui.hand'))+'">'+(hand||'<span class="lbl">'+ic('cards')+'—</span>')+'</div>'+turnbox+'</div>';
 }
 
 function sDeploy(after){
@@ -494,38 +633,42 @@ function sDeploy(after){
     }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   }
   const before=after?s.shareBefore:s.ps.map(p=>p.share),to=after?s.shareMid:null;
-  const seg=(v,t,f,i)=>'<div style="--c:'+color(f)+';flex-grow:'+v+'"'+(to?' data-to="'+t+'"':'')+' title="'+esc(nm(i))+' '+(to?t:v)+'%">'+logo(f)+(to?t:v)+'%</div>';
-  const sum=a=>a.reduce((x,y)=>x+y,0);
-  const bar='<div class="sharebar" aria-label="'+esc(L('ui.share'))+'">'+s.ps.map((p,i)=>seg(before[i],to?to[i]:0,p.f,i)).join('')+'<div class="rest" style="flex-grow:'+(100-sum(before))+'"'+(to?' data-to="'+(100-sum(to))+'"':'')+'></div></div>';
+  // 市占：重分配前 → 后两张饼图（与常驻市场块同一个组件）。
+  const bar=to?'<div class="pies" aria-label="'+esc(L('ui.share'))+'">'+pie(before)+ic('right')+pie(to)+'</div>':'';
   const capped=after?s.ps.map((p,i)=>s.shareRaw[i]>p.share?'<span class="tag warn" title="'+esc(L('tip.capped'))+'">'+logo(p.f)+ic('chip')+'−'+(s.shareRaw[i]-p.share)+'%</span>':'').join(''):'';
   const empty=!reveals&&!solves?'<div class="rv hidden">'+ic('archive')+'<h3>—</h3></div>':'';
   return '<section class="scene deploy"><h2 class="title">'+ic('rocket')+(after?L('ui.reshare'):L('ui.launch'))+'</h2><div class="reveals">'+reveals+solves+empty+'</div>'+
     '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(capped?'<div class="stamps">'+capped+'</div>':'')+
-    '<div class="row">'+bar+(after?btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'}):'')+'</div>'+market(after?s.shareMid:s.ps.map(p=>p.share))+'</div></section>';
+    '<div class="row">'+bar+(after?btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'}):'')+'</div>'+board(after?s.shareMid:s.ps.map(p=>p.share))+'</div></section>';
 }
 
 function sSettle(){
   const r=s.report;
   const rows=r.rows.slice().sort((a,b)=>r.rankAfter[a.seat]-r.rankAfter[b.seat]).map((x,k)=>{
     const p=s.ps[x.seat],d=r.rankBefore[x.seat]-r.rankAfter[x.seat];
-    const ct=x.contracts.map(c=>'<span class="ctag '+(c.ok?'up':'bad')+'" title="'+esc((c.src==='fin'?L('card.'+c.card+'.name'):L('client.'+c.client))+' · '+(c.ok?rewText(c.rew)||L('ui.met'):penText(c.pen)))+'">'+ic(c.ok?'check':'x')+(c.ok?esc(rewText(c.rew)||L('ui.met')):esc(penText(c.pen)))+'</span>').join('');
+    const ct=x.contracts.map(c=>'<span class="ctag '+(c.ok?'up':'bad')+'" title="'+esc((c.src==='fin'?L('stage.'+c.card):L('client.'+c.client))+' · '+(c.ok?rewText(c.rew)||L('ui.met'):penText(c.pen)))+'">'+ic(c.ok?'check':'x')+(c.ok?esc(rewText(c.rew)||L('ui.met')):esc(penText(c.pen)))+'</span>').join('');
     return '<div class="brow" style="--c:'+color(p.f)+';animation-delay:'+k*.12+'s"><span class="rk">'+r.rankAfter[x.seat]+(d>0?ic('up','up'):d<0?ic('down','dn'):'')+'</span>'+
       '<span class="nm">'+logo(p.f)+esc(nm(x.seat))+'</span>'+
       '<span class="cell '+(x.capped?'bad':'')+'" title="'+esc(L('tip.served',{c:x.capacity*R.C.serve}))+'">'+x.served+'%'+(x.capped?'<small>−'+x.capped+'</small>':'')+'</span>'+
       '<span class="cell">+'+x.income+'</span>'+
       '<span class="cts">'+ct+'</span>'+
       '<span class="items">'+(x.items.map(agiChip).join('')||'<small>—</small>')+'</span>'+
-      '<span class="agi">'+p.agi+'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small></span></div>';
+      '<span class="agi">'+p.agi+'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small></span>'+
+      // 收支明细：自己的默认展开。
+      '<details class="bst"'+(x.seat===ME?' open':'')+'><summary title="'+esc(L('ui.statement'))+'">'+ic('ledger')+'<span>'+L('ui.statement')+'</span><b class="'+(p.cash<p.cash0?'dn':'up')+'">'+(p.cash<p.cash0?'−':'+')+Math.abs(p.cash-p.cash0)+'</b></summary>'+
+      statement(p,x.capped?'<p class="lost">'+ic('chip')+esc(L('ui.lostIncome',{n:x.capped,c:x.lostCash}))+'</p>':'')+'</details></div>';
   }).join('');
+  // SOTA 颁奖：本轮能力最高的已部署模型；换人时显示 旧 → 新。
+  const sw=r.sota>=0?'<div class="sotaw" style="--c:'+color(s.ps[r.sota].f)+'">'+sotaTag()+(r.sotaPrev>=0&&r.sotaPrev!==r.sota?logo(s.ps[r.sotaPrev].f)+ic('right'):'')+logo(s.ps[r.sota].f)+'<b>'+esc(mname(r.sotaModel))+'</b><small>'+esc(nm(r.sota))+'</small></div>':'';
   const hd='<div class="brow hd"><span>#</span><span></span><span title="'+esc(L('tip.served',{c:'…'}))+'">'+ic('share')+L('ui.served')+'</span><span>'+ic('coin')+L('ui.income')+'</span><span>'+ic('sign')+L('tab.contracts')+'</span><span>'+ic('crown')+L('ui.agiItems')+'</span><span class="agi">AGI</span></div>';
   const fr=r.frontier,done=!s.rolling&&dieShown===r.round;
   // 谁掷：前沿模型的公司（没人部署时行动顺序第一位）；为什么是这些面：它的能力 vs 对齐。
-  const who='<div class="roller" title="'+esc(L('tip.frontierRule'))+'">'+logo(s.ps[r.roller].f)+'<b>'+esc(nm(r.roller))+'</b><span class="tag">'+ic('dice')+(fr.seat>=0?L('ui.frontierRoll'):L('ui.firstRoll'))+'</span></div>';
+  const who='<div class="roller" title="'+esc(L('tip.frontierRule'))+'">'+logo(s.ps[r.roller].f)+'<b>'+esc(nm(r.roller))+'</b>'+(fr.seat>=0?sotaTag('mini'):'')+'<span class="tag">'+ic('dice')+(fr.seat>=0?L('ui.sotaRoll'):L('ui.firstRoll'))+'</span></div>';
   const why=fr.seat>=0?'<div class="fr">'+capSafe(s.ps[fr.seat].model)+kv('skull','',fr.gap,'',L('tip.gap'))+'</div>':'';
   const legend='<div class="legend"><span><i class="d"></i>'+fr.faces+'</span><span><i class="c"></i>'+(fr.seat>=0?3:0)+'</span><span><i class="s"></i>2</span></div>';
   const eff={doom:L('frontier.doom.eff'),crisis:L('frontier.crisis.eff',{firm:fr.seat>=0?nm(fr.seat):''}),spill:L('frontier.spill.eff'),calm:L('frontier.calm.eff')}[r.event];
   const card='<div class="evcard '+r.event+'"><span class="kind">'+ic('skull')+'D20</span><h2>'+L('frontier.'+r.event+'.name')+'</h2><p class="flavor">'+esc(L('frontier.'+r.event+'.'+r.text))+'</p><p class="eff">'+esc(eff)+'</p></div>';
-  return '<section class="scene settle"><h2 class="title">'+ic('ledger')+L('ui.settle',{n:r.round})+'</h2><div class="board">'+hd+rows+'</div>'+
+  return '<section class="scene settle"><h2 class="title">'+ic('ledger')+L('ui.settle',{n:r.round})+sw+'</h2><div class="board">'+hd+rows+'</div>'+
     '<div class="panel d20 '+(done?r.event:'')+'"><h3>'+ic('skull')+'<span>D20</span></h3>'+who+
     (s.rolling?'<div class="poly idle" role="img" aria-label="D20"><span>?</span></div>':'<div class="poly '+(done?'done':'rolling')+'" role="img" aria-label="D20'+(done?' = '+r.d20:'')+'"><span>'+(done?r.d20:'')+'</span></div>')+
     faces(fr,done?r.d20:0)+legend+why+
@@ -534,7 +677,7 @@ function sSettle(){
 
 function sEnd(){
   const e=s.end,rk=R.ranks(s);
-  const standings=s.ps.map((p,i)=>i).sort((a,b)=>rk[a]-rk[b]).map(i=>'<div class="stamp" style="--c:'+color(s.ps[i].f)+'"><b>'+rk[i]+'</b>'+logo(s.ps[i].f)+'<b>'+esc(nm(i))+'</b>'+kv('crown','AGI',s.ps[i].agi)+'</div>').join('');
+  const standings=s.ps.map((p,i)=>i).sort((a,b)=>rk[a]-rk[b]).map(i=>'<div class="stamp" style="--c:'+color(s.ps[i].f)+'"><b>'+rk[i]+'</b>'+logo(s.ps[i].f)+'<b>'+esc(nm(i))+'</b>'+kv('crown','AGI',s.ps[i].agi)+(s.hist.some(h=>h.sota===i)?'<span class="sota mini" title="'+esc(L('tip.sota'))+'">'+ic('sota')+'<b>'+esc(L('ui.sotaHeld',{n:s.hist.filter(h=>h.sota===i).length}))+'</b></span>':'')+'</div>').join('');
   const hero=e.type==='doom'?'<div class="hero">'+ic('skull')+'<span class="big">'+L('frontier.doom.name')+'</span><span>'+L('ui.round',{n:e.round})+'</span></div>':
     '<div class="hero">'+ic('crown','crown')+logo(s.ps[e.winner].f)+'<span class="big">'+esc(nm(e.winner))+'</span><span>'+(e.type==='win'?L('ui.winGoal',{n:R.C.goal}):L('ui.winTime',{n:R.C.maxRound}))+' · AGI '+s.ps[e.winner].agi+' · '+L('ui.round',{n:e.round})+'</span></div>';
   return '<section class="scene end '+(e.type==='doom'?'doomed':'')+'">'+hero+'<div class="standings">'+standings+'</div><div class="row">'+btn('play',L('ui.replay'),'replay',{cls:'go'})+btn('refresh',L('ui.again'),'again')+'</div></section>';
@@ -548,6 +691,7 @@ function momentText(m){
   if(p.pid)p.prob=pname(p.pid);
   if(p.client!=null)p.client=L('client.'+p.client);
   if(p.m)p.name=mname(p.m);
+  if(p.stage)p.stageName=L('stage.'+p.stage);
   return L('moment.'+m.type,p);
 }
 function moments(){
@@ -557,7 +701,7 @@ function moments(){
   if(b.lot)list.push({round:b.lot.round,type:'lot',seat:b.lot.seat,p:{n:b.lot.price,lot:lotName({kind:b.lot.lot.kind,id:b.lot.lot.id,card:{v:b.lot.lot.v},q:b.lot.lot.q})}});
   return list.sort((a,b)=>a.round-b.round);
 }
-const MICON={first:'rocket',contract:'sign',crisis:'skull',spill:'share',doom:'skull',win:'crown',jump:'bolt',lot:'gavel',solve:'atom'};
+const MICON={sota:'sota',raise:'coin',first:'rocket',contract:'sign',crisis:'skull',spill:'share',doom:'skull',win:'crown',jump:'bolt',lot:'gavel',solve:'atom'};
 // 回看：可控的逐轮查看器。数据全部来自 s.hist[r].snaps（每轮结算后的快照）。
 const RMET=[['agi','crown','AGI'],['cap','bolt','ui.cap'],['safe','shield','ui.safe'],['share','share','ui.share'],['compute','chip','rm.compute'],['stars','db','rm.stars'],['cash','coin','ui.cash'],['income','up','ui.income'],['spend','down','rm.spend'],['doom','skull','rm.doom']];
 const RSUB={compute:[['compute','chip','rs.total'],['infer','bot','ui.infer'],['train','eng','ui.train']],spend:[['all','ledger','rs.all'],['auction','gavel','rs.auction'],['fees','sign','rs.fees'],['card','cards','rs.cards'],['penalty','x','rs.pen']]};
@@ -606,11 +750,12 @@ function roundPanel(k){
   const dep=h.reveals.map(r=>'<span class="ri">'+who(r.seat)+kv('bolt','','+'+r.gain,'cap',L('ui.cap'))+kv('shield','','+'+r.align,'sf',L('ui.safe'))+'</span>').join('')+
     h.launches.map(l=>'<span class="ri">'+who(l.seat)+(l.m?ic('rocket')+'<em>'+esc(mname(l.m))+'</em>'+capSafe(l):ic('archive')+'<em>'+L('ui.shelve')+'</em>')+'</span>').join('')+
     h.solves.map(x=>'<span class="ri">'+who(x.seat)+ic('atom')+'<em>'+esc(pname(x.pid))+'</em><b>+'+x.agi+'</b></span>').join('');
-  const cts=h.snaps.map((sn,i)=>sn.contracts.map(c=>'<span class="ri">'+who(i)+'<span class="ctag '+(c.ok?'up':'bad')+'">'+ic(c.ok?'check':'x')+esc(c.src==='fin'?L('card.'+c.card+'.name'):L('client.'+c.client))+'</span></span>').join('')).join('');
+  const cts=h.snaps.map((sn,i)=>sn.contracts.map(c=>'<span class="ri">'+who(i)+'<span class="ctag '+(c.ok?'up':'bad')+'">'+ic(c.ok?'check':'x')+esc(c.src==='fin'?L('stage.'+c.card):L('client.'+c.client))+'</span></span>').join('')).join('');
   const agi=h.items.map((it,i)=>'<span class="ri">'+who(i)+(it.map(agiChip).join('')||'<small>—</small>')+'</span>').join('');
   const ms=moments().filter(x=>x.round===k).map(x=>'<span class="ri">'+who(x.seat)+ic(MICON[x.type]||'flag')+'<em>'+esc(momentText(x))+'</em></span>').join('');
   const d20='<div class="rd20 '+h.event+'">'+ic('dice')+'<b>'+h.d20+'</b><span class="kv" title="'+esc(L('ui.doom'))+'">'+ic('skull')+'<b>'+h.faces+'<small>/20</small></b></span><em>'+L('frontier.'+h.event+'.name')+'</em></div>';
-  return '<aside class="panel rpanel" aria-live="polite"><h3>'+ic('flag')+'<span>R'+k+'</span></h3>'+d20+sec('flag',L('ui.moments'),ms)+sec('gavel',L('ui.lots'),lots)+sec('cards',L('ui.plays'),plays)+sec('rocket',L('ui.launch'),dep)+sec('sign',L('tab.contracts'),cts)+sec('crown','AGI',agi)+'</aside>';
+  const so=h.sota>=0&&h.sotaModel?'<div class="rsec"><span class="ri">'+sotaTag('mini')+who(h.sota)+'<em>'+esc(mname(h.sotaModel))+'</em></span></div>':'';
+  return '<aside class="panel rpanel" aria-live="polite"><h3>'+ic('flag')+'<span>R'+k+'</span></h3>'+d20+so+sec('flag',L('ui.moments'),ms)+sec('gavel',L('ui.lots'),lots)+sec('cards',L('ui.plays'),plays)+sec('rocket',L('ui.launch'),dep)+sec('sign',L('tab.contracts'),cts)+sec('crown','AGI',agi)+'</aside>';
 }
 
 // ---------- 推进 ----------
@@ -693,8 +838,14 @@ function act(a){
   const inAuction=s.phase==='auction'||s.mini&&s.mini.type==='resale';
   const vis=inAuction&&$('.lotcard .vis'),from=vis&&vis.getBoundingClientRect(),seats={};
   if(inAuction)document.querySelectorAll('.seat[data-seat]').forEach(e=>seats[e.dataset.seat]=e.getBoundingClientRect());
-  const lotIdx=s.lotIdx,lot=s.lots[lotIdx],mini=s.mini;
+  const lotIdx=s.lotIdx,lot=s.lots[lotIdx],mini=s.mini,wasAuction=s.phase==='auction'&&!s.mini;
+  if(s.turn===ME&&!s.ps[ME].bot&&a.t!=='discard')beat=null;
   try{R.apply(s,a)}catch(e){console.error(e);return}
+  // 拍品结果停一拍：自己拍下的（资源变了）在 1× 时等点击，别人的按时自动走。拍卖整段结束时交给小结。
+  if(wasAuction&&s.phase==='auction'&&s.lotIdx!==lotIdx){
+    const idx=[];for(let k=lotIdx;k<s.lotIdx;k++)if(s.lots[k].result)idx.push(k);
+    if(idx.length)lotShow={idx,hold:speed>=1&&idx.some(k=>s.lots[k].result.seat===ME),t0:performance.now(),dur:window.__fast?5:Math.max(1000,D(1700))};
+  }
   if(a.t==='train'||a.t==='attack')sel={team:[],compute:[],data:[]};
   const html=vis&&vis.innerHTML;
   render();
@@ -706,6 +857,10 @@ function schedule(){
   // 骰子停下（约 1.2 秒）后才揭晓点数、事件卡和「下一轮」。
   if(view==='game'&&s&&s.phase==='settle'&&!s.rolling&&dieShown!==s.round&&!dieT)dieT=setTimeout(()=>{dieT=0;dieShown=s.round;render()},D(1300));
   if(view!=='game'||!s||blocked())return;
+  // 弃牌：电脑自己弃最差的。
+  if(s.pend&&s.pend.length){if(s.ps[s.pend[0].seat].bot)timer=setTimeout(()=>act(R.bot(s)),D(400));return}
+  if(lotShow){if(!lotShow.hold)timer=setTimeout(()=>{lotShow=null;render()},Math.max(0,lotShow.t0+lotShow.dur-performance.now()));return}
+  if(s.phase==='ops'&&beat){if(!beat.hold)timer=setTimeout(()=>{beat=null;render()},Math.max(0,beat.t0+beat.dur-performance.now()));return}
   if(s.phase==='settle'&&s.rolling){if(shareSeen===s.round&&s.ps[s.turn].bot)timer=setTimeout(()=>act({t:'roll'}),D(800));return}
   if(s.phase==='deploy'&&rv.n<s.reveals.length){timer=setTimeout(()=>{rv.n++;render()},D(1100));return}
   const bot=s.turn>=0&&s.ps[s.turn]&&s.ps[s.turn].bot;
@@ -713,10 +868,18 @@ function schedule(){
   if(s.phase==='auction'||s.mini)timer=setTimeout(()=>act(R.bot(s)),D(s.mini?900:750));
   else if(s.phase==='ops'){
     if(!pending)timer=setTimeout(()=>{pending=Object.assign(R.bot(s),{seat:s.turn});render()},D(300));
-    else timer=setTimeout(()=>{const a=pending;pending=null;act(a)},D(1000));
+    else timer=setTimeout(()=>{const a=pending;pending=null;act(a);startBeat(a.seat)},D(700));
   }else if(s.phase==='deploy')timer=setTimeout(()=>act(R.bot(s)),D(900));
 }
-function reset(){sel={team:[],compute:[],data:[]};bench={mode:'train',pid:null};tab='market';pending=null;shareSeen=-1;names={};cand=null;rv={key:'',n:0};evSeen=0;warnSeen=0;shortOK=false;replay=null}
+// 对手刚做完的一步在中央停一拍：时长按文字长度算，3× 时缩短但不少于 1.1 秒；动到我的资源（投毒、出价租我的牌）时 1× 下等点击。
+function startBeat(seat){
+  const k=s.plays.length-1,x=s.plays[k];
+  if(!x||x.seat!==seat||s.mini){render();return}
+  const len=(playTitle(x)+playLine(x)).length+(x.fx||[]).length*12;
+  beat={k,seat,t0:performance.now(),dur:window.__fast?5:Math.max(1100,D(1600+30*len)),hold:speed>=1&&(x.target===ME||(x.fx||[]).some(f=>f.seat===ME&&f.k!=='ap'))};
+  render();
+}
+function reset(){sel={team:[],compute:[],data:[]};bench={mode:'train',pid:null};tab='contracts';beat=null;lotShow=null;aucSeen=0;depSeen=0;dsel=[];pending=null;shareSeen=-1;names={};cand=null;rv={key:'',n:0};evSeen=0;warnSeen=0;shortOK=false;replay=null}
 function start(){
   const seed=+new URLSearchParams(location.search).get('seed')||(Date.now()%1e9);
   let x=seed;const firms=[pick.firm];
@@ -764,7 +927,7 @@ function syncDlg(){
   const d=$('#dlg');if(!d.open||!dlgMeta)return;
   const k=curDlgKey();if(k===dlgStateKey)return;
   const m=dlgMeta;
-  const opsOnly=['card','kinfo','pinfo','tok','stack','pick','abandon','short'].includes(m.kind);
+  const opsOnly=['card','kinfo','pinfo','tok','stack','pick','abandon','quit','short'].includes(m.kind);
   if(opsOnly&&(view!=='game'||!s||s.phase!=='ops')){closeDlg();return}
   if(m.kind==='card'){if(!s.ps[ME].hand.includes(m.card))closeDlg();else info(m.card)}
   else if(m.kind==='kinfo'){const ok=m.i<0?!!s.ps[ME].contracts[-1-m.i]:!!s.offers[m.i];if(!ok)closeDlg();else kinfo(m.i)}
@@ -775,7 +938,8 @@ function syncDlg(){
   }
   else if(m.kind==='stack')stackDialog(m.k);
   else if(m.kind==='pick'){if(!picker||s.turn!==ME||!s.ps[ME].hand.includes(picker.card))closeDlg();else pickDialog()}
-  else if(m.kind==='abandon'){if(!s.ps[ME].jobs.some(j=>j.kind==='prob')||s.turn!==ME)closeDlg();else abandonDlg()}
+  else if(m.kind==='abandon'){if(!s.ps[ME].jobs.some(j=>j.kind==='prob'&&j.pid===m.pid)||s.turn!==ME)closeDlg();else abandonDlg(m.pid)}
+  else if(m.kind==='quit'){if(!s.ps[ME].jobs.some(j=>j.kind==='train')||s.turn!==ME)closeDlg();else quitDlg()}
   else if(m.kind==='seat'){if(view!=='game'||!s||!s.ps[m.i])closeDlg();else seatInfo(m.i)}
   else if(m.kind==='short'){if(s.turn!==ME)closeDlg()}
 }
@@ -812,8 +976,12 @@ function pinfo(pid){
 function info(card){
   const k=R.CARDS[card],mine=s.turn===ME&&!pending&&!s.mini,w=mine?R.blockers(s,ME,{t:'card',card}):[{k:'turn'}],ok=mine&&R.canPlay(s,ME,card)&&!w.some(x=>x.k==='ap');
   dialog(esc(L('card.'+card+'.name')),'<span class="price">'+ic('coin')+k.cost+'</span>',
-    '<p><b>'+esc(L('card.'+card+'.effect'))+'</b></p><p>'+kv('check',L('ui.needCond'),esc(L('card.'+card+'.need')))+'</p><p>'+kv('clock',L('ui.when'),esc(L('card.'+card+'.when')))+'</p>',
+    '<p><b>'+esc(cardEff(card))+'</b></p>'+(card==='raise'?ladder(s.ps[ME]):'')+'<p>'+kv('check',L('ui.needCond'),esc(L('card.'+card+'.need')))+'</p><p>'+kv('clock',L('ui.when'),esc(L('card.'+card+'.when')))+'</p>',
     btn('coin',L('ui.sell'),'sell',{num:'+'+R.C.sell,cls:'sm',attrs:'data-card="'+card+'"',off:!mine,why:[{k:'turn'}]})+btn('play',L('ui.play'),'play',{cls:'sm go',attrs:'data-card="'+card+'"',off:!ok,why:w}),{kind:'card',card});
+}
+// 融资阶梯：五级，已融的打勾，下一级高亮。
+function ladder(p){
+  return '<ol class="ladder" aria-label="'+esc(L('ui.ladder'))+'">'+R.STAGES.map((st,k)=>'<li class="'+(k<p.stage?'done':k===p.stage?'next':'')+'" title="'+esc(L('stage.'+st.id)+' +'+st.cash+(st.req?' · '+reqText(st.req)+' · '+L('ui.nRounds',{n:st.term})+' · −'+st.pen+' AGI':' · AGI ≥'+R.C.ipoAgi))+'">'+(k<p.stage?ic('check'):ic('coin'))+'<b>'+esc(L('stage.'+st.id+'.s'))+'</b><small>+'+st.cash+'</small></li>').join('')+'</ol>';
 }
 // 对手出的牌：完整效果 + 改动了谁的什么（前 → 后）。
 function playInfo(k){
@@ -858,7 +1026,7 @@ document.addEventListener('click',e=>{
   if(el.getAttribute('aria-disabled')==='true'&&el.classList.contains('ib')){if(el.dataset.why)toast(el,el.dataset.why);return}
   if(e.target.closest('input'))return;
   const A=el.dataset.act,dlg=$('#dlg');
-  if(dlg.open&&!['info','kinfo','tok','tinfo','pk','pup','pdown','tokset','lang','speed','pinfo','playinfo','settings','seatinfo','abandon'].includes(A))closeDlg();
+  if(dlg.open&&!['info','kinfo','tok','tinfo','pk','pup','pdown','tokset','lang','speed','pinfo','playinfo','settings','seatinfo','abandon','quit','proj'].includes(A))closeDlg();
   switch(A){
     case 'firm':pick.firm=+el.dataset.f;render();break;
     case 'opp':pick.opp=+el.dataset.n;render();break;
@@ -894,8 +1062,20 @@ document.addEventListener('click',e=>{
     case 'contract':act({t:'contract',i:+el.dataset.i});break;
     case 'end':act({t:'end'});break;
     case 'seatinfo':seatInfo(+el.dataset.seat);break;
-    case 'abandon':abandonDlg();break;
-    case 'abandonGo':act({t:'abandon'});break;
+    case 'abandon':abandonDlg(el.dataset.pid);break;
+    case 'abandonGo':act({t:'abandon',pid:el.dataset.pid});break;
+    case 'quit':quitDlg();break;
+    case 'quitGo':act({t:'quit'});break;
+    case 'proj':{const p=s.ps[ME],x=R.incomeLines(s,p);dialog(L('ui.proj'),ic('trend'),'<ul class="fx">'+Object.entries(x.lines).filter(([,v])=>v).map(([k,v])=>'<li><em>'+L('flow.'+k)+'</em><b class="'+(v>0?'up':'dn')+'">'+(v>0?'+':'−')+Math.abs(v)+'</b></li>').join('')+'</ul>'+
+      '<p class="kvs">'+kv('chip',L('ui.infer'),R.capacity(p),'cap')+kv('share',L('ui.serves'),R.serveCap(p)+'%')+kv('share',L('ui.share'),p.share+'%',x.lost?'bad':'')+'</p>'+(x.lost?'<p class="lost">'+esc(L('ui.lostIncome',{n:x.lost,c:x.lostCash}))+'</p>':'')+
+      '<p class="net">'+ic('coin')+'<em>'+L('ui.income')+'</em><b class="up">+'+x.total+'</b></p>'+(s.phase!=='settle'&&Object.keys(p.flow).length?'<h4>'+L('ui.statement')+'</h4>'+statement(p):''),'');break}
+    case 'skip':beat=null;render();break;
+    case 'ff':speed=speed<1?1:0.35;try{localStorage.setItem('frontier-speed',speed)}catch{}if(beat)beat.hold=false;render();break;
+    case 'lotok':lotShow=null;render();break;
+    case 'aucok':aucSeen=s.round;render();break;
+    case 'depok':depSeen=s.round;beat=null;render();break;
+    case 'dpk':{const id=+el.dataset.id,n=R.over(s.ps[ME],s.pend[0].kind);dsel=dsel.includes(id)?dsel.filter(x=>x!==id):dsel.concat(id).slice(-n);overlay();break}
+    case 'dgo':{const k=s.pend[0].kind,ids=dsel;dsel=[];act({t:'discard',kind:k,ids});break}
     case 'cand':cand=+el.dataset.id;render();break;
     case 'publish':act({t:'deploy',pick:cand,names});break;
     case 'shelve':act({t:'deploy',pick:null,names});break;
@@ -955,7 +1135,7 @@ document.addEventListener('drop',e=>{const z=dropZone(e.target);if(!z)return;e.p
   if(k==='d'&&bench.mode==='prob'){toast(z,L('why.probNoData'));return}
   if(k&&!inLine(k,+id))toggle(k,+id);else render()});
 
-try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.ps&&saved.phase!=='end'&&(saved.hist||[]).every(h=>h.snaps)){s=saved;view='game';evSeen=s.round;warnSeen=s.warned.length;if(s.phase==='settle'){shareSeen=s.round;if(!s.rolling)dieShown=s.round}}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.ps&&saved.phase!=='end'&&(saved.hist||[]).every(h=>h.snaps)){s=saved;view='game';evSeen=s.round;aucSeen=s.phase==='auction'?0:s.round;depSeen=['auction','ops'].includes(s.phase)?0:s.round;warnSeen=s.warned.length;if(s.phase==='settle'){shareSeen=s.round;if(!s.rolling)dieShown=s.round}}}catch{}
 window.__state=()=>s;
 window.__lang=v=>{lang=v;render()};
 smokeBg($('#bg'),still);
