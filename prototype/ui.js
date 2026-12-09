@@ -112,10 +112,11 @@ const stageTag=p=>p.stage?'<span class="stg'+(p.down?' down':'')+'" title="'+esc
 // 正在「亮相」的公司：对手这一拍的主角，否则轮到谁。顶栏小条和赛道标记跟着它高亮。
 const shownSeat=()=>s.phase==='ops'&&beat?beat.seat:s.phase==='ops'&&pending?pending.seat:['auction','ops','deploy'].includes(s.phase)?s.turn:-1;
 // 融资牌的效果按自己的阶梯动态写：下一级、到手资金、里程碑、期限。
-function cardEff(c){
+function cardEff(c,short){
   if(c!=='raise')return L('card.'+c+'.effect');
   const p=s.ps[ME];if(p.stage>=R.STAGES.length)return L('stage.ipo')+' ✓';
   const st=R.STAGES[p.stage];
+  if(short)return L('stage.'+st.id)+' +'+R.raiseCash(p)+' · '+(st.req?reqText(st.req):'AGI ≥'+R.C.ipoAgi);
   return L('stage.'+st.id)+' +'+R.raiseCash(p)+(p.down?' ('+L('stage.down')+')':'')+' · '+(st.req?reqText(st.req)+' · '+L('ui.nRounds',{n:st.term})+' · −'+st.pen+' AGI':'AGI ≥'+R.C.ipoAgi+' · '+L('stage.ipoEff'));
 }
 // 收支明细：本轮资金流水按类别逐行，收入在前、支出在后，最后是净变化（= 资金前后差）。
@@ -498,7 +499,7 @@ function trainRun(j){
   return '<div class="trun"><div class="jfaces big">'+j.team.map(t=>'<span title="'+esc(talentTip(t))+'">'+face(t)+stats(R.talent(t))+'</span>').join('')+'</div>'+
     '<div class="kvs">'+kv('chip',L('lib.compute'),csum,'cap')+kv('db',L('lib.data'),j.plan.qs.map(q=>q+'★').join(' ')+' → '+j.plan.q+'★')+'</div>'+
     '<div class="tprog"><span class="jbar"><i style="width:'+Math.round(done*100/j.plan.rounds)+'%"></i></span>'+kv('clock',L('ui.left'),L('ui.nRounds',{n:j.left}))+'</div>'+
-    '<div class="kvs">'+kv('bolt',L('ui.predCap'),bc+' → '+(bc+j.plan.gains[0])+'–'+(bc+j.plan.gains[5]),'cap',L('tip.capGain'))+kv('shield',L('ui.predSafe'),bs+' → '+(bs+j.plan.align+j.red),'sf',L('tip.safeGain'))+'</div>'+
+    '<div class="kvs">'+kv('bolt',L('ui.predCap'),bc+' → '+(bc+j.plan.gains[0])+(j.plan.gains[5]>j.plan.gains[0]?'–'+(bc+j.plan.gains[5]):''),'cap',L('tip.capGain'))+kv('shield',L('ui.predSafe'),bs+' → '+(bs+j.plan.align+j.red),'sf',L('tip.safeGain'))+'</div>'+
     '<p class="when">'+ic('rocket')+L('ui.doneAt',{r:s.round+j.left-1})+'</p>'+
     '<div class="row">'+btn('x',L('act.quit'),'quit',{cls:'sm',off:w.length>0,why:w})+'</div></div>';
 }
@@ -601,7 +602,7 @@ function handRow(){
     const need=L('card.'+c+'.need'),when=L('card.'+c+'.when');
     return '<div class="card hcard'+(k.fin?' fin':'')+'" data-act="info" data-card="'+c+'" tabindex="0" role="button" aria-label="'+esc(L('card.'+c+'.name'))+'">'+
       '<div class="hd"><b class="nm">'+esc(L('card.'+c+'.name'))+'</b><span class="cost" title="'+esc(L('ui.cost'))+'">'+ic('coin')+k.cost+'</span></div>'+
-      '<p class="eff">'+esc(cardEff(c))+'</p>'+
+      '<p class="eff" title="'+esc(cardEff(c))+'">'+esc(cardEff(c,true))+'</p>'+
       '<div class="meta"><span class="mchip" title="'+esc(L('ui.needCond')+'：'+need)+'">'+ic('check')+'<span>'+esc(need)+'</span></span><span class="mchip" title="'+esc(L('ui.when')+'：'+when)+'">'+ic('clock')+'<span>'+esc(when)+'</span></span></div>'+
       '<div class="whyline">'+(myTurn&&!ok?whyTags(w.slice(0,1)):'')+'</div>'+
       '<div class="acts">'+btn('play',L('ui.play'),'play',{attrs:'data-card="'+c+'"',off:!ok,why:w,cls:'go'})+(sellArm===c?btn('check',L('ui.confirm'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',cls:'sellb arm'}):btn('coin',L('ui.sell'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',off:!myTurn,why:[{k:'turn'}],cls:'sellb'}))+'</div></div>'}).join('');

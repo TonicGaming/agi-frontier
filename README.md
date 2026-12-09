@@ -1,6 +1,6 @@
 # 前沿竞局 · AGI Frontier
 
-2–4 家 AI 公司围桌竞标。你看中的研究员也许能抢下下一道能力里程碑，但多叫一次价，可能就要卖掉一张手牌才能开训；算力投进训练越多，留给推理赚钱的就越少；数据星级决定训练的能力增幅上限，每轮领一份免费 1★ 公共数据，高星数据只能在拍卖厅争抢。第一个拿到 100 AGI 的公司还得等前沿模型的公司亲手掷下 D20 事件骰——前沿模型一旦失控，所有玩家一起输。
+2–4 家 AI 公司围桌竞标。你看中的研究员也许能抢下下一道能力里程碑，但多叫一次价，可能就要卖掉一张手牌才能开训；算力投进训练越多，闲着能服务市场赚钱的就越少；数据星级决定训练的能力增幅上限，每轮领一份免费 1★ 公共数据，高星数据只能在拍卖厅争抢。第一个拿到 100 AGI 的公司还得等前沿模型的公司亲手掷下 D20 事件骰——前沿模型一旦失控，所有玩家一起输。
 
 ## 开始试玩
 
@@ -32,7 +32,7 @@ node prototype/simulate.cjs 240 4 100
 | `docs/design.md` | 当前玩法、桌面布局、平衡模拟数据与待验证问题 |
 | `prototype/engine.js` | 纯逻辑规则引擎、种子随机数、电脑策略；只输出 id 和参数 |
 | `prototype/i18n.js` | 全部文字的中英对照表 |
-| `prototype/engine.test.cjs`、`prototype/simulate.cjs` | 规则回归测试（34 条）和批量对局 |
+| `prototype/engine.test.cjs`、`prototype/simulate.cjs` | 规则回归测试（39 条）和批量对局 |
 | `prototype/page.tpl`、`prototype/ui.js`、`prototype/style.css`、`prototype/shader.js` | 页面骨架与图标、阶段舞台界面、响应式样式与背景烟雾着色器 |
 | `prototype/assets/` | 四张人才肖像图集（共 24 人）及算力 / 数据卡面插画图集 |
 | `prototype/assets/fonts/` | 内嵌字体子集（Barlow Condensed、Noto Sans SC 800，SIL OFL 1.1），来源、许可与重做子集的命令见其中的 README |
