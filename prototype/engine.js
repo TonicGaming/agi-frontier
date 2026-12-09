@@ -580,11 +580,18 @@ function settleContracts(s,p,i){
 // 结算：服务市占 → 收入与 AGI；合同、融资目标；最后掷前沿 D20 并抽一条事件卡文案。
 // 本轮收入明细（结算时入账，状态栏用同一个函数预估）：基础 + 服务市占 ÷ 5 + 合同年金 + 国家 + 上市 + 事件。
 // share 不给时用当前市占；served 被闲置算力 × 5% 封顶，lost 是封掉的市占和因此少拿的收入。
-function incomeLines(s,p,share){
-  if(share==null)share=p.share;
-  const cap=capacity(p),served=Math.min(share,cap*C.serve);
+function incomeLines(s,p,share,cap){
+  if(share==null)share=p.share;if(cap==null)cap=capacity(p);
+  const served=Math.min(share,cap*C.serve);
   const lines={base:C.income,served:Math.floor(served/5),annuity:p.annuity.reduce((n,a)=>n+a.n,0),nation:nat(p,'us')?1:0,ipo:p.ipo?1:0,event:ev(s,'winter')?-2:0};
   return {lines,served,lost:Math.max(0,share-served),lostCash:Math.floor(share/5)-Math.floor(served/5),total:Object.values(lines).reduce((a,b)=>a+b,0)};
+}
+// 本轮账单预估（开训 / 攻关前、拍算力时用）：闲置算力变成 cap 时，实际服务、收入、服务 AGI，以及会因此不达标的市占类合同 / 融资里程碑。
+function forecast(s,p,cap){
+  const x=incomeLines(s,p,p.share,cap),agi=Math.floor(x.served*(perk(p,'users')?3:2)/(C.serveAgi*2));
+  const miss=p.contracts.filter(c=>(c.req.k==='share'||c.req.k==='scale'&&!p.solvedN)&&c.due<=s.round&&p.share>=c.req.n&&x.served<c.req.n).map(c=>c.id);
+  const risk=p.contracts.filter(c=>(c.req.k==='share'||c.req.k==='scale'&&!p.solvedN)&&p.share>=c.req.n&&x.served<c.req.n).map(c=>c.id);
+  return {cap,served:x.served,income:x.total,agi,lost:x.lost,miss,risk};
 }
 function settle(s){
   const before=ranks(s);
@@ -624,7 +631,7 @@ function rollD20(s){
   s.hist.push({round:s.round,sota:r.sota,sotaModel:r.sotaModel,agi:s.ps.map(p=>p.agi),items:s.ps.map(p=>p.agiLog.slice()),faces:fr.faces,d20,event,
     snaps:s.ps.map((p,i)=>({agi:p.agi,cap:p.model?p.model.cap:0,safe:p.model?p.model.safe:0,share:p.share,compute:computeTotal(p),
       infer:capacity(p),train:p.jobs.reduce((n,j)=>n+j.compute.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean).reduce((m,c)=>m+c.v,0),0),
-      stars:stars(p),cash:p.cash,cash0:p.cash0,flow:{...p.flow},contracts:rows[i].contracts})),
+      stars:stars(p),cash:p.cash,cash0:p.cash0,flow:{...p.flow},contracts:rows[i].contracts,stage:p.stage,down:p.down,jobs:p.jobs.length})),
     lots:s.lots.map(l=>({kind:l.kind,id:l.id,q:l.q,v:l.card&&l.card.v,result:l.result})),
     plays:s.plays.map(x=>({seat:x.seat,t:x.t,card:x.card,d:x.d,target:x.target})),
     reveals:s.reveals.slice(),launches:s.launches.slice(),solves:(s.solves||[]).slice()});
@@ -898,7 +905,7 @@ function bot(s){
   return {t:'end'};
 }
 
-const Rules={create,apply,bot,plan,incomeLines,held,over,discardable,raiseOk,raiseCash,STAGES,LIMIT,attackPlan,blockers,canPlay,reqMet,minBid,frontier,ranks,turnOrder,freeTalents,freeCompute,computeTotal,capacity,serveCap,rentable,
+const Rules={create,apply,bot,plan,incomeLines,forecast,held,over,discardable,raiseOk,raiseCash,STAGES,LIMIT,attackPlan,blockers,canPlay,reqMet,minBid,frontier,ranks,turnOrder,freeTalents,freeCompute,computeTotal,capacity,serveCap,rentable,
   doomFaces,dataQ,talent,rentValue,stars,teamFee,FIRMS,NATIONS,TALENTS,CARDS,DECK,ROUND_EVENTS,EV_NAT,EVENTS,PROBLEMS,C,PHASES};
 if(typeof module!=='undefined'&&module.exports)module.exports=Rules;else this.Rules=Rules;
 }).call(typeof window!=='undefined'?window:globalThis);

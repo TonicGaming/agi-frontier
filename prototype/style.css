@@ -1552,3 +1552,23 @@ dialog.nointro[open]{animation:none}
 .msx .ms.inc b{font-size:var(--t2)}
 @media (max-width:1100px){.msx .ms.inc em{display:none}.msx{gap:3px 5px}}
 .reveals.many{zoom:.66}
+/* 第十一轮 */
+.tlaunch{display:none}
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
+  .turnbox .tlaunch{display:inline-flex}
+  .turnbox .turnbtn.second{background:var(--card2);color:var(--ink);box-shadow:var(--sh1)}
+}
+.bill{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex-basis:100%;font-size:var(--t-1)}
+.bill strong{color:var(--doom)}
+.bill small{color:var(--mute)}
+.chain{grid-column:1/-1;margin:0;display:flex;align-items:center;gap:6px;color:var(--mute);font-weight:600}
+.dooml{display:inline-flex;align-items:center;gap:4px;font:800 var(--t1)/1.1 var(--display);flex-wrap:wrap}
+.dooml.bad{color:var(--doom)}
+.dooml small{flex-basis:100%;font:600 var(--t-1)/1.2 var(--body);color:var(--mute)}
+.lastlots{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;background:var(--card);box-shadow:var(--sh1);flex:none}
+.ll{display:inline-flex;align-items:center;gap:2px;font:700 var(--t-1)/1 var(--display)}
+.ll .logo{font-size:13px}.ll i{font-style:normal;display:inline-flex}.ll i .i{width:12px;height:12px}
+.interrupt{grid-column:1/-1;justify-self:center;display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--turn-soft);font-weight:700;z-index:4}
+.pk.off{opacity:.5;cursor:not-allowed}
+.pk.off small{font-size:var(--t-2);color:var(--mute)}
+.prob s,.kv s{color:var(--mute);font-weight:500}

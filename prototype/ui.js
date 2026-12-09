@@ -54,7 +54,7 @@ const touch=matchMedia('(hover: none)').matches,still=matchMedia('(prefers-reduc
 let sellArm=null,sellT=0,dieShown=-1,dieT=0,rollFocus=-1;
 let s=null,view='setup',pick={firm:1,opp:3},sel={team:[],compute:[],data:[]},bench={mode:'train',pid:null},tab='market',pending=null,timer=null,speed=(()=>{try{return +localStorage.getItem('frontier-speed')||1}catch{return 1}})();
 // beat：对手刚做完的一步，在桌面中央停一拍（k = s.plays 下标）；lotShow：刚成交 / 流拍的拍品；aucSeen / depSeen：哪一轮的阶段小结已看过；dsel：弃牌选择。
-let beat=null,beatT=0,lotShow=null,aucSeen=0,depSeen=0,dsel=[];
+let passKind={round:0,kinds:[]},beat=null,beatT=0,lotShow=null,aucSeen=0,depSeen=0,dsel=[];
 let rv={key:'',n:0},shareSeen=-1,names={},cand=null,evSeen=0,warnSeen=0,shortOK=false,picker=null,counter=0,replay=null;
 const D=ms=>window.__fast?5:ms*speed;
 
@@ -160,13 +160,24 @@ function opps(){
       '<span class="ord" title="'+esc(L('ui.order'))+'">'+(order.indexOf(i)+1)+'</span>'+logo(p.f)+'<b class="ocn">'+esc(nm(i))+'</b>'+kv('coin',L('ui.cash'),p.cash)+kv('share',L('ui.share'),p.share+'%',short?'bad':'',short?L('ui.short'):L('ui.share'))+
       capSafe(p.model)+(so===i?sotaTag('mini'):'')+stageTag(p)+pips+prob+'</button>'}).join('')+'</div>';
 }
+// 回看时顶栏（轮次、赛道、各家小条、灭世风险）显示所选那一轮的快照，而不是终局。
+function replayView(){
+  const H=s.hist,k=Math.max(1,Math.min(replay.step,H.length)),at=replay.hov&&replay.hov<=k?replay.hov:k,h=H[at-1];if(!h)return s;
+  const ps=s.ps.map((p,i)=>{const sn=h.snaps[i];return {...p,agi:sn.agi,share:sn.share,cash:sn.cash,stage:sn.stage||0,down:!!sn.down,jobs:[],contracts:[],
+    model:sn.cap?{...(p.model||{f:p.f,v:0,name:null}),cap:sn.cap,safe:sn.safe}:null}});
+  return {...s,ps,round:h.round,phase:'settle',turn:-1,report:{sota:h.sota,d20:h.d20},_faces:h.faces,_d20:h.d20,warned:[]};
+}
 function band(){
   if(view==='setup'){$('#band').innerHTML='';return}
-  const fr=R.frontier(s);
-  const phase=s.phase==='end'?3:s.phase==='settle'&&shareSeen!==s.round?2:R.PHASES.indexOf(s.phase);
+  if(view==='replay'&&replay){const real=s;s=replayView();try{bandIn()}finally{s=real}return}
+  bandIn();
+}
+function bandIn(){
+  const fr=s._faces!=null?{...R.frontier(s),faces:s._faces}:R.frontier(s);
+  const phase=s._faces!=null||s.phase==='end'?3:s.phase==='settle'&&shareSeen!==s.round?2:R.PHASES.indexOf(s.phase);
   const steps='<ol class="steps" aria-label="'+esc(L('ui.phases'))+'">'+PHASE.map((icon,k)=>'<li class="'+(k===phase?'on':k<phase?'done':'')+'"'+(k===phase?' aria-current="step"':'')+' title="'+esc(L('phase.'+k))+'">'+ic(icon)+'<span>'+L('phase.'+k)+'</span></li>').join('')+'</ol>';
   const doom='<div class="doom '+(fr.faces?'hot':'')+'" title="'+esc(L('tip.doom',{g:fr.gap,n:fr.faces}))+'">'+
-    '<span class="sk">'+ic('skull')+'</span><em>'+L('ui.doom')+'</em><b>'+fr.faces+'<small>/20</small></b>'+faces(fr,s.phase==='settle'&&dieShown===s.round&&s.report?s.report.d20:0)+'</div>';
+    '<span class="sk">'+ic('skull')+'</span><em>'+L('ui.doom')+'</em><b>'+fr.faces+'<small>/20</small></b>'+faces(fr,s._d20!=null?s._d20:s.phase==='settle'&&dieShown===s.round&&s.report?s.report.d20:0)+'</div>';
   $('#band').innerHTML='<div class="clock"><b class="rlabel">'+L('ui.round',{n:s.round})+'</b>'+steps+'</div>'+track()+doom+gearBtn()+opps();
 }
 const gearBtn=()=>btn('gear','','settings',{tip:L('ui.settings'),cls:'gear'});
@@ -283,7 +294,10 @@ function dock(){
   const lot=s.phase==='auction'&&s.lots[s.lotIdx];
   const right=s.phase==='ops'&&!(s.mini&&s.mini.type==='resale')?handRow():libs(lot?lot.kind:s.mini?'compute':null,false);
   // 在做的项目：桌面上放在右栏顶部一条（不把「我的状态」撑高）；竖屏时在固定底栏「我的状态」里。
+  const hs=document.querySelector('#dock .hand'),hx=hs?hs.scrollLeft:0;
   $('#dock').innerHTML=me()+'<div class="dockr">'+right+'</div>';
+  // 手牌横向滚动位置跨重绘保留（打出一张后不跳回开头）。
+  const hn=document.querySelector('#dock .hand');if(hn&&hx)hn.scrollLeft=hx;
 }
 
 // ---------- 场景 ----------
@@ -376,14 +390,14 @@ function sAuction(lot,a,seller){
   }).join('');
   let sub='',use;
   if(lot.kind==='talent'){const t=R.talent(lot.id);sub='<div class="role">'+esc(trole(lot.id))+'</div>'+stats(t,true)+kv('coin',L('ui.wage'),t.wage,'',L('tip.wage'));use=USE.talent(t)}
-  else if(lot.kind==='compute'){use=USE.compute(lot.card.v);sub=artSub('compute',lot.card.v)}
+  else if(lot.kind==='compute'){use=USE.compute(lot.card.v);sub=artSub('compute',lot.card.v)+'<div class="infwarn">'+billLine(me,R.capacity(me)+lot.card.v)+'</div>'}
   else{use=USE.data(lot.q);sub='<div class="bigstars" aria-label="'+lot.q+'★">'+'<i>★</i>'.repeat(lot.q)+'<i class="off">★</i>'.repeat(R.C.maxStar-lot.q)+'</div>'+artSub('data',lot.q)}
   const myTurn=s.turn===ME&&!blocked()&&!lotShow,min=R.minBid(s);
   // 赢下会超库存上限：提示要弃 1 张（新到的也能弃）。
   const overW=!resale&&R.held[lot.kind](me)>=R.LIMIT[lot.kind]||resale&&R.held.compute(me)>=R.LIMIT.compute?'<span class="tag warn" title="'+esc(L('ui.limitN',{n:R.LIMIT[lot.kind]}))+'">'+ic('archive')+L('ui.overWarn')+'</span>':'';
   const high=a.high>=0?'<em>'+L('ui.high')+'</em><span class="big">'+a.bid+'</span>'+logo(s.ps[a.high].f)+'<b class="disp">'+esc(nm(a.high))+'</b>':'<em>'+L('ui.startPrice')+'</em><span class="big start">'+a.cost+'</span>';
   const bids=lotShow?'':s.turn===ME?btn('gavel',L('ui.bid'),'bid',{num:min,tip:L('ui.bid')+' '+min,attrs:'data-amt="'+min+'"',off:!myTurn||me.cash<min,why:lack(min),cls:'turnbtn'})+
-    btn('gavel',L('ui.jump'),'bid',{num:min+2,tip:L('ui.jump')+' '+(min+2),attrs:'data-amt="'+(min+2)+'"',off:!myTurn||me.cash<min+2,why:lack(min+2)})+btn('x',L('ui.pass'),'pass',{off:!myTurn})+whyTags(lack(min)):
+    btn('gavel',L('ui.jump'),'bid',{num:min+2,tip:L('ui.jump')+' '+(min+2),attrs:'data-amt="'+(min+2)+'"',off:!myTurn||me.cash<min+2,why:lack(min+2)})+btn('x',L('ui.pass'),'pass',{off:!myTurn})+(resale?'':btn('archive',L('ui.passKind'),'passkind',{off:!myTurn,tip:L('tip.passKind')}))+whyTags(lack(min)):
     '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   let queue;
   if(resale)queue='<div class="qg"><div class="q now"><span class="ic">'+logo(s.ps[seller].f)+'</span><span class="res"><b>'+lot.card.v+'</b></span></div></div>';
@@ -394,7 +408,7 @@ function sAuction(lot,a,seller){
       const res=r?(r.seat>=0?logo(s.ps[r.seat].f)+'<b>'+r.price+'</b>':'<small>'+ic('x')+L('ui.unsold')+'</small>'):now?'<small>'+ic('gavel')+L('ui.onBlock')+'</small>':'<small>'+L('ui.startPrice')+'</small><b class="mute">'+l.cost+'</b>';
       return '<div class="q '+(now?'now':r?'done':'')+'" title="'+esc(lotName(l))+'"><span class="ic">'+thumb+'</span><span class="res">'+res+'</span></div>';
     }).join('')+'</div>').join('');
-  return '<section class="scene auction">'+seats+
+  return '<section class="scene auction">'+(resale?'<div class="interrupt">'+logo(s.ps[seller].f)+esc(L('ui.interrupt',{firm:nm(seller)}))+'</div>':'')+seats+
     '<div class="lot"><div class="high" aria-live="polite">'+high+'</div>'+
     '<article class="lotcard"><div class="vis">'+lotVisual(lot)+'</div><span class="kind">'+ic(resale?'coin':KIND[lot.kind])+(resale?L('card.resale.name'):L('lib.'+lot.kind))+'</span><h2>'+esc(lotName(lot))+'</h2><div>'+sub+'<span class="price">'+ic('coin')+L('ui.startPrice')+' '+a.cost+'</span>'+overW+'</div><p class="usage" title="'+esc(use)+'">'+esc(use)+'</p></article>'+lotResult()+
     '<div class="bids">'+bids+'</div></div><div class="queue" aria-label="'+esc(L('ui.lots'))+'">'+evChip()+'<span class="lbl qtitle">'+ic('gavel')+L('ui.lots')+'</span>'+queue+'</div></section>';
@@ -460,7 +474,7 @@ function sBench(){
   const slots='<div class="slots'+(prob?' two':'')+'">'+
     '<div class="slot">'+head('user',L('ui.team'),'<small>'+sel.team.length+'/4</small>')+team+'</div>'+
     '<div class="slot">'+head('chip',L('lib.compute'))+pile('c',cs,cs.length?poker(cs[0]):'',x.C+'')+'</div>'+
-    (prob?'':'<div class="slot">'+head('db',L('lib.data'),sel.data.length?'<b title="'+esc(L('tip.dataQ'))+'">'+x.q+'★</b>':'')+pile('d',ds,ds.length?stars(ds[0].q):'',ds.reduce((n,d)=>n+d.q,0)+'★')+'</div>')+'</div>';
+    (prob?'':'<div class="slot">'+head('db',L('lib.data'),sel.data.length?'<b title="'+esc(L('tip.dataQ'))+'">'+x.q+'★</b>':'')+pile('d',ds,ds.length?stars(ds[0].q):'',ds.length?'→ '+x.q+'★':'0★')+'</div>')+'</div>';
   const metric=(icon,name,v,cls,tip)=>'<div class="metric '+cls+'" title="'+esc(tip)+'"><em>'+ic(icon)+name+'</em><span class="v">'+v+'</span></div>';
   const fee='<div class="metric fee" title="'+esc(L('tip.fee',{w:x.wages,d:x.discount}))+'"><em>'+ic('coin')+L('ui.fee')+'</em><span class="v">'+x.cost+'</span><small>'+L('ui.wage')+' '+x.wages+' − '+L('ui.disc')+' '+x.discount+'</small></div>';
   let fore,lw,rule='';
@@ -476,7 +490,9 @@ function sBench(){
     const dist='<div class="dist" title="'+esc(L('tip.dist'))+'">'+x.gains.map((g,k)=>'<div><b>'+(has?'+'+g:'')+'</b><span style="height:'+(has?Math.round(100*g/Math.max(6,maxG)):4)+'%"></span><i>'+(k+1)+'</i></div>').join('')+'</div>';
     // 一行规则 + 瓶颈：数据定上限，研究和算力定潜力；按 D6 = 4 时卡住增幅的那一项标出来。
     const LIM_IC={data:'db',res:'res',compute:'chip'};
-    rule=has&&sel.data.length?'<div class="gainrule lim-'+x.limit+'" title="'+esc(L('tip.gainRule'))+'">'+ic('db')+'<span>'+L('ui.gainCap',{q:x.q,n:x.ceil})+'</span><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b></div>':
+    // 数据一条链：原始星级 → 有效星级 → 上限 2q → 公司 / 组合加成 → 显示的增幅区间。
+    const bonus=x.gains[0]-Math.max(1,Math.min(Math.floor((1+x.R+Math.floor(x.C/2))/2),x.ceil));
+    rule=has&&sel.data.length?'<div class="gainrule lim-'+x.limit+'" title="'+esc(L('tip.gainRule'))+'">'+ic('db')+'<span>'+L('ui.dataChain',{raw:x.qs.map(q=>q+'★').join('+'),q:x.q,cap:x.ceil,bonus:bonus?L('ui.bonus',{n:bonus}):'',lo:x.gains[0],hi:x.gains[5]})+'</span><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b></div>':
       '<div class="gainrule lim-data">'+ic('db')+'<span>'+L('ui.noDataGain')+'</span></div>';
     fore=metric('clock',L('ui.rounds'),has?x.rounds:'–','',L('ui.rounds'))+metric('bolt',L('ui.cap'),has?'+'+x.gains[0]+'–'+x.gains[5]:'–','cap',L('tip.capGain'))+dist+
       metric('shield',L('ui.safe'),has?'+'+x.align:'–','sf',L('tip.safeGain'))+fee;
@@ -486,11 +502,16 @@ function sBench(){
   const after=prob?Math.max(0,R.capacity(p)-x.C):x.capAfter,short=p.share>after*R.C.serve;
   const warn='<div class="infwarn '+(short?'bad':'')+'" title="'+esc(L('tip.inferAfter',{a:R.capacity(p),b:after,l:after*R.C.serve,s:p.share}))+'">'+ic(short?'skull':'chip')+
     '<span>'+L('ui.inferLine')+' <b>'+R.capacity(p)+' → '+after+'</b></span><span>'+L('ui.serves')+' <b>'+after*R.C.serve+'%</b></span><span>'+L('ui.shareNow')+' <b>'+p.share+'%</b></span>'+
-    (short?'<strong>'+L('ui.lose',{n:p.share-after*R.C.serve})+'</strong>':'')+'<span class="note">'+L('ui.noServe')+'</span></div>';
+    (short?'<strong>'+L('ui.lose',{n:p.share-after*R.C.serve})+'</strong>':'')+'<span class="note">'+L('ui.noServe')+'</span>'+billLine(p,after)+'</div>';
   const combos=prob?'':'<div class="combos">'+[['ER','eng','res','cap'],['RS','res','safe','safe'],['ES','eng','safe','time']].map(([id,a,b,e])=>'<span class="combo '+(x.combos.includes(id)?'on':'off')+'" title="'+esc(L('tip.combo'))+'">'+L('stat.'+a+'1')+'+'+L('stat.'+b+'1')+'<b>'+L('combo.'+id)+'</b></span>').join('')+'</div>';
   const go=prob?btn('atom',L('ui.attackGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw}):btn('play',L('ui.trainGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw});
   return '<section class="panel bench" id="line">'+modes+(prob?attempts():'')+(prob?'<h4 class="sub">'+ic('plus')+L('ui.newAttempt')+(pb?' · '+esc(pname(pb.id)):'')+'</h4>':'')+slots+'<div class="fore">'+fore+'</div>'+(prob?'':rule)+warn+
     '<div class="launch">'+combos+'<span class="lbtn">'+btn('x','','clear',{tip:L('ui.clear'),cls:'sm',off:!(sel.team.length+sel.compute.length+sel.data.length),why:[L('why.emptyBench')]})+whyTags(lw)+go+'</span></div></section>';
+}
+// 本轮账单预估：闲置算力变成 cap 后，实际服务、收入、服务 AGI，以及会因此不达标的合同 / 里程碑。
+function billLine(p,cap){
+  const b=R.forecast(s,p,cap),now=R.forecast(s,p,R.capacity(p)),names=b.risk.map(id=>{const c=p.contracts.find(c=>c.id===id);return c.src==='fin'?L('stage.'+c.card):L('client.'+c.client)});
+  return '<span class="bill'+(b.risk.length?' bad':'')+'" data-cap="'+cap+'" title="'+esc(L('ui.bill'))+'">'+ic('ledger')+'<b>'+L('ui.billLine',{s:b.served,i:b.income,a:b.agi})+'</b>'+(b.income!==now.income?'<small>('+(b.income-now.income)+')</small>':'')+(b.risk.length?'<strong>'+esc(L('ui.billRisk',{list:names.join('、')}))+'</strong>':'')+'</span>';
 }
 // 正在跑的训练：团队、算力、数据、进度、剩余轮数、预计能力 / 对齐、何时完工、放弃训练。
 function trainRun(j){
@@ -546,13 +567,16 @@ function offerCard(k,i,held){
     '<span class="kcl">'+kv('clock','',held?left(k):k.term,'',L('tip.term'))+kv('skull','',esc(penText(k.pen)),'bad',L('tip.pen'))+(k.excl?'<span class="tag hi" title="'+esc(L('tip.excl'))+'">'+ic('lock')+L('ui.excl')+'</span>':'')+(k.adv?'<span class="tag" title="'+esc(L('tip.adv'))+'">'+ic('coin')+L('ui.adv',{n:k.adv})+'</span>':'')+'</span>'+
     (held?'':btn('sign','','contract',{cls:'sm',tip:L('ui.sign'),attrs:'data-i="'+i+'"',off:!myTurn||R.blockers(s,ME,{t:'contract',i}).length>0,why:myTurn?R.blockers(s,ME,{t:'contract',i}):[{k:'turn'}]}))+'</div>';
 }
+// 难题门槛按公司特长算（智不谱 −3）；被特长改过时原门槛划掉。
+const needOf=pb=>R.attackPlan(s,ME,pb.id,[],[]).need;
+const needTag=(pb,mc)=>{const n=needOf(pb);return kv('bolt','',(n!==pb.cap?'<s>≥'+pb.cap+'</s> ':'')+'≥'+n,mc>=n?'cap':'bad',L('tip.need'))};
 function probList(){
   const p=s.ps[ME],mc=p.model?p.model.cap:0;
   return '<div class="probs">'+R.PROBLEMS.map(pb=>{
     const by=s.solved[pb.id],open=s.problems.includes(pb.id);
     const atk=s.ps.map((q,i)=>q.jobs.filter(j=>j.kind==='prob'&&j.pid===pb.id).map(j=>'<span class="atk" title="'+esc(nm(i)+' '+j.progress+'/'+j.work)+'">'+logo(q.f)+'<i style="width:'+Math.min(100,j.progress*100/j.work)+'%"></i></span>').join('')).join('');
-    return '<div class="prob '+(open?'':'done ')+(bench.pid===pb.id?'sel ':'')+(mc>=pb.cap?'ok':'')+'" data-act="pinfo" data-pid="'+pb.id+'" role="button" tabindex="0" title="'+esc(pname(pb.id))+'">'+
-      '<b>'+esc(pname(pb.id))+'</b><span class="kvs">'+kv('bolt','','≥'+pb.cap,mc>=pb.cap?'cap':'bad',L('tip.need'))+kv('ops','',pb.work,'',L('tip.work'))+kv('crown','','+'+pb.agi,'agi','AGI')+'</span>'+
+    return '<div class="prob '+(open?'':'done ')+(bench.pid===pb.id?'sel ':'')+(mc>=needOf(pb)?'ok':'')+'" data-act="pinfo" data-pid="'+pb.id+'" data-need="'+needOf(pb)+'" role="button" tabindex="0" title="'+esc(pname(pb.id))+'">'+
+      '<b>'+esc(pname(pb.id))+'</b><span class="kvs">'+needTag(pb,mc)+kv('ops','',pb.work,'',L('tip.work'))+kv('crown','','+'+pb.agi,'agi','AGI')+'</span>'+
       (by!=null?'<span class="tag out">'+logo(s.ps[by].f)+ic('check')+'</span>':atk)+'</div>'}).join('')+'</div>';
 }
 function sOps(){
@@ -561,7 +585,9 @@ function sOps(){
   sel.team=sel.team.filter(t=>ft.includes(t));sel.compute=sel.compute.filter(c=>fc.includes(c));sel.data=sel.data.filter(id=>p.data.some(d=>d.id===id));
   if(bench.mode==='prob'&&bench.pid&&!s.problems.includes(bench.pid))bench.pid=null;
   // 出牌轨道：点开看效果与改动。
-  const rail=evChip()+'<span class="lbl">'+ic('cards')+L('ui.plays')+'</span>'+s.plays.map((x,k)=>'<button class="play" data-act="playinfo" data-k="'+k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(playTitle(x)+' · '+playLine(x))+'">'+logo(s.ps[x.seat].f)+'<b>'+esc(playTitle(x))+(x.target!=null?ic('right')+logo(s.ps[x.target].f):'')+'</b><small>'+esc(playLine(x))+'</small></button>').join('')+
+  // 上轮拍卖结果常驻在出牌记录前面（跨过阶段切换仍看得到谁拍下了什么、多少钱）。
+  const won=s.lots.filter(l=>l.result&&l.result.seat>=0);
+  const rail=evChip()+(won.length?'<span class="lastlots" title="'+esc(L('ui.lastLots'))+'">'+ic('gavel')+won.map(l=>'<span class="ll" title="'+esc(nm(l.result.seat)+' · '+lotName(l)+' · '+l.result.price)+'">'+logo(s.ps[l.result.seat].f)+'<i>'+(l.kind==='talent'?ic('user'):l.kind==='compute'?l.card.v:l.q+'★')+'</i><b>'+l.result.price+'</b></span>').join('')+'</span>':'')+'<span class="lbl">'+ic('cards')+L('ui.plays')+'</span>'+s.plays.map((x,k)=>'<button class="play" data-act="playinfo" data-k="'+k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(playTitle(x)+' · '+playLine(x))+'">'+logo(s.ps[x.seat].f)+'<b>'+esc(playTitle(x))+(x.target!=null?ic('right')+logo(s.ps[x.target].f):'')+'</b><small>'+esc(playLine(x))+'</small></button>').join('')+
     (pending?'<div class="play reveal" style="--c:'+color(s.ps[pending.seat].f)+'">'+logo(s.ps[pending.seat].f)+'<b>'+ic('cards')+esc(playTitle(pending))+(pending.target!=null?ic('right')+logo(s.ps[pending.target].f):'')+'</b><small>'+(pending.t==='card'?esc(L('card.'+pending.card+'.effect')):'')+'</small></div>':
      s.turn>=0?'<div class="play next" style="--c:'+color(s.ps[s.turn].f)+'">'+logo(s.ps[s.turn].f)+'<b>'+(s.mini?L('ui.nego'):s.turn===ME?L('ui.yourTurn'):'…')+'</b></div>':'');
   const tabs=[['contracts','sign'],['problems','atom']];if(tab==='market')tab='contracts';
@@ -595,10 +621,16 @@ function turnStage(){
     '<span class="tctl">'+btn('ff',speed<1?'3×':'1×','ff',{cls:'sm'+(speed<1?' on':''),tip:L('ui.ff')})+(beat?btn(beat.hold?'check':'next',beat.hold?L('ui.continue'):'','skip',{cls:'sm'+(beat.hold?' go':''),tip:beat.hold?L('ui.continue'):L('ui.skip')}):'')+'</span></div>'+
     (x?'<div class="tb" data-act="playinfo" data-k="'+beat.k+'" role="button" tabindex="0" title="'+esc(playTitle(x))+'">'+actBody(x)+'</div>'+(beat.hold?'':'<i class="tbar" style="--d:'+beat.dur+'ms"></i>'):'<div class="tb think"><span class="dots"><i></i><i></i><i></i></span></div>')+'</section>';
 }
+// 训练台是否可以直接开训 / 攻关（手机上固定底栏的主键随之变成开训 / 攻关）。
+function benchReady(){
+  if(!(s.phase==='ops'&&s.turn===ME&&!pending&&!s.mini))return false;
+  return bench.mode==='prob'?!!bench.pid&&R.attackPlan(s,ME,bench.pid,sel.team,sel.compute).valid&&!R.blockers(s,ME,{t:'attack',pid:bench.pid,team:sel.team,compute:sel.compute}).length:
+    R.plan(s,ME,sel.team,sel.compute,sel.data).valid&&!R.blockers(s,ME,{t:'train',team:sel.team,compute:sel.compute,data:sel.data}).length;
+}
 // 手牌（底部右）：不能打的牌照样能变卖；打出键置灰并写明原因。
 function handRow(){
   const p=s.ps[ME],myTurn=s.turn===ME&&!pending&&!s.mini;
-  const hand=p.hand.map(c=>{const k=R.CARDS[c],w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}],ok=myTurn&&R.canPlay(s,ME,c)&&!w.some(x=>x.k==='ap');
+  const hand=p.hand.map((c,hi)=>{const k=R.CARDS[c],w=myTurn?R.blockers(s,ME,{t:'card',card:c}):[{k:'turn'}],ok=myTurn&&R.canPlay(s,ME,c)&&!w.some(x=>x.k==='ap');
     // 手牌：固定区块——牌名 + 费用 / 效果（最多 3 行，全文在点开的弹窗里）/ 条件与时机两枚小签 / 不能打的原因（预留一行）/ 打出 + 变卖。
     const need=L('card.'+c+'.need'),when=L('card.'+c+'.when');
     return '<div class="card hcard'+(k.fin?' fin':'')+'" data-act="info" data-card="'+c+'" tabindex="0" role="button" aria-label="'+esc(L('card.'+c+'.name'))+'">'+
@@ -606,8 +638,8 @@ function handRow(){
       '<p class="eff" title="'+esc(cardEff(c))+'">'+esc(cardEff(c,true))+'</p>'+
       '<div class="meta"><span class="mchip" title="'+esc(L('ui.needCond')+'：'+need)+'">'+ic('check')+'<span>'+esc(need)+'</span></span><span class="mchip" title="'+esc(L('ui.when')+'：'+when)+'">'+ic('clock')+'<span>'+esc(when)+'</span></span></div>'+
       '<div class="whyline">'+(myTurn&&!ok?whyTags(w.slice(0,1)):'')+'</div>'+
-      '<div class="acts">'+btn('play',L('ui.play'),'play',{attrs:'data-card="'+c+'"',off:!ok,why:w,cls:'go'})+(sellArm===c?btn('check',L('ui.confirm'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',cls:'sellb arm'}):btn('coin',L('ui.sell'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'"',off:!myTurn,why:[{k:'turn'}],cls:'sellb'}))+'</div></div>'}).join('');
-  const turnbox='<div class="turnbox"><span class="kv" title="'+esc(L('ui.ap'))+'"><em>'+L('ui.ap')+'</em><span class="pips">'+Array.from({length:Math.max(R.C.ap,p.ap)},(_,k)=>'<i class="'+(k<p.ap?'on':'')+'"></i>').join('')+'</span></span>'+btn('flag',L('ui.end'),'end',{cls:'turnbtn',off:!myTurn,why:R.blockers(s,ME,{t:'end'})})+'</div>';
+      '<div class="acts">'+btn('play',L('ui.play'),'play',{attrs:'data-card="'+c+'"',off:!ok,why:w,cls:'go'})+(sellArm===hi?btn('check',L('ui.confirm'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'" data-hi="'+hi+'"',cls:'sellb arm'}):btn('coin',L('ui.sell'),'sell',{num:'+'+R.C.sell,tip:L('ui.sell')+' +'+R.C.sell,attrs:'data-card="'+c+'" data-hi="'+hi+'"',off:!myTurn,why:[{k:'turn'}],cls:'sellb'}))+'</div></div>'}).join('');
+  const turnbox='<div class="turnbox"><span class="kv" title="'+esc(L('ui.ap'))+'"><em>'+L('ui.ap')+'</em><span class="pips">'+Array.from({length:Math.max(R.C.ap,p.ap)},(_,k)=>'<i class="'+(k<p.ap?'on':'')+'"></i>').join('')+'</span></span>'+(benchReady()?btn(bench.mode==='prob'?'atom':'play',bench.mode==='prob'?L('ui.attackGo'):L('ui.trainGo'),'launch',{cls:'go tlaunch'}):'')+btn('flag',L('ui.end'),'end',{cls:'turnbtn'+(benchReady()?' second':''),off:!myTurn,why:R.blockers(s,ME,{t:'end'})})+'</div>';
   return '<div class="handrow"><small class="lim hlim'+(p.hand.length>=R.LIMIT.hand?' full':'')+'" title="'+esc(L('ui.hand')+' · '+L('ui.limitN',{n:R.LIMIT.hand}))+'">'+ic('cards')+p.hand.length+'/'+R.LIMIT.hand+'</small><div class="hand" aria-label="'+esc(L('ui.hand'))+'">'+(hand||'<span class="lbl">'+ic('cards')+'—</span>')+'</div>'+turnbox+'</div>';
 }
 
@@ -631,7 +663,11 @@ function sDeploy(after){
       if(cand==null||!p.shelf.some(m=>m.id===cand))cand=p.shelf.reduce((b,m)=>!b||m.cap>b.cap?m:b,null).id;
       decide='<div class="decide">'+(p.model?'<div class="cand cur"><span class="tag">'+ic('rocket')+L('ui.live')+'</span><b>'+esc(mname(p.model))+'</b><span class="kvs">'+capSafe(p.model)+'</span></div>':'')+
         p.shelf.map(m=>'<div class="cand" data-act="cand" data-id="'+m.id+'" aria-pressed="'+(cand===m.id)+'" role="button" tabindex="0"><label><span class="tag">'+ic('sign')+'</span><input data-name="'+m.id+'" value="'+esc(names[m.id]??mname(m))+'" maxlength="18" aria-label="'+esc(L('ui.modelName'))+'"></label><span class="kvs">'+capSafe(m)+kv('skull','',R.doomFaces(s,m.cap-m.safe),R.doomFaces(s,m.cap-m.safe)?'gapw':'',L('tip.doomFaces',{g:m.cap-m.safe}))+'</span></div>').join('')+
-        '<div class="decbtn">'+btn('rocket',L('ui.publish'),'publish',{cls:'go'})+btn('archive',L('ui.shelve'),'shelve')+'</div></div>';
+        (()=>{const m=p.shelf.find(m=>m.id===cand),now=R.frontier(s),aft=R.frontier({...s,ps:s.ps.map((q,i)=>i===ME?{...q,model:m}:q)});
+          // 发布键写明发布哪一个：模型名、能力 / 对齐、灭世面数变化；下面一行说明骰面怎么来的。
+          return '<div class="decbtn">'+btn('rocket',L('ui.publishX',{m:names[m.id]??mname(m)}),'publish',{cls:'go',tip:L('ui.publishX',{m:names[m.id]??mname(m)})+' · '+L('ui.cap')+' '+m.cap+' / '+L('ui.safe')+' '+m.safe})+
+            '<span class="dooml'+(aft.faces>now.faces?' bad':'')+'" title="'+esc(L('tip.doomRule',{f:[...Array(30).keys()].find(g=>R.doomFaces(s,g)>0)}))+'">'+ic('skull')+now.faces+' → '+aft.faces+'/20<small>'+esc(L('ui.doomWhy',{g:aft.gap,c:3}))+'</small></span>'+
+            btn('archive',L('ui.shelveKeep'),'shelve',{tip:L('tip.shelve')})+'</div>'})()+'</div>';
     }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
   }
   const before=after?s.shareBefore:s.ps.map(p=>p.share),to=after?s.shareMid:null;
@@ -658,7 +694,7 @@ function sSettle(){
       '<span class="agi">'+p.agi+'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small></span>'+
       // 收支明细：自己的默认展开。
       '<details class="bst"'+(x.seat===ME?' open':'')+'><summary title="'+esc(L('ui.statement'))+'">'+ic('ledger')+'<span>'+L('ui.statement')+'</span><b class="'+(p.cash<p.cash0?'dn':'up')+'">'+(p.cash<p.cash0?'−':'+')+Math.abs(p.cash-p.cash0)+'</b></summary>'+
-      statement(p,x.capped?'<p class="lost">'+ic('chip')+esc(L('ui.lostIncome',{n:x.capped,c:x.lostCash}))+'</p>':'')+'</details></div>';
+      statement(p,'<p class="chain">'+ic('share')+esc(L('ui.chain',{a:(s.shareBefore||[])[x.seat]??'–',b:x.raw,c:x.share,d:x.served}))+'</p>'+(x.capped?'<p class="lost">'+ic('chip')+esc(L('ui.lostIncome',{n:x.capped,c:x.lostCash}))+'</p>':''))+'</details></div>';
   }).join('');
   // SOTA 颁奖：本轮能力最高的已部署模型；换人时显示 旧 → 新。
   const sw=r.sota>=0?'<div class="sotaw" style="--c:'+color(s.ps[r.sota].f)+'">'+sotaTag()+(r.sotaPrev>=0&&r.sotaPrev!==r.sota?logo(s.ps[r.sotaPrev].f)+ic('right'):'')+logo(s.ps[r.sota].f)+'<b>'+esc(mname(r.sotaModel))+'</b><small>'+esc(nm(r.sota))+'</small></div>':'';
@@ -866,8 +902,12 @@ function schedule(){
   if(s.phase==='settle'&&s.rolling){if(shareSeen===s.round&&s.ps[s.turn].bot)timer=setTimeout(()=>act({t:'roll'}),D(800));return}
   if(s.phase==='deploy'&&rv.n<s.reveals.length){timer=setTimeout(()=>{rv.n++;render()},D(1100));return}
   const bot=s.turn>=0&&s.ps[s.turn]&&s.ps[s.turn].bot;
+  // 「放弃此类」：本轮这一类剩下的拍品自动放弃。
+  if(!bot&&s.phase==='auction'&&s.turn===ME&&passKind.round===s.round&&passKind.kinds.includes(s.lots[s.lotIdx].kind)){timer=setTimeout(()=>act({t:'pass'}),D(250));return}
   if(!bot)return;
-  if(s.phase==='auction'||s.mini)timer=setTimeout(()=>act(R.bot(s)),D(s.mini?900:750));
+  // 我已退出这件拍品时，电脑之间的加价快速走完（结果仍停一拍）。
+  const meOut=s.phase==='auction'&&s.auction&&!s.auction.active.includes(ME);
+  if(s.phase==='auction'||s.mini)timer=setTimeout(()=>act(R.bot(s)),D(s.mini?900:meOut?220:750));
   else if(s.phase==='ops'){
     if(!pending)timer=setTimeout(()=>{pending=Object.assign(R.bot(s),{seat:s.turn});render()},D(300));
     else timer=setTimeout(()=>{const a=pending;pending=null;act(a);startBeat(a.seat)},D(700));
@@ -971,7 +1011,7 @@ function kinfo(i){
 }
 function pinfo(pid){
   const pb=R.PROBLEMS.find(x=>x.id===pid),by=s.solved[pid],p=s.ps[ME];
-  dialog(esc(pname(pid)),ic('atom'),'<p class="flavor">'+esc(L('prob.'+pid+'.text'))+'</p><p class="kvs">'+kv('bolt',L('ui.need'),'≥'+pb.cap,(p.model?p.model.cap:0)>=pb.cap?'cap':'bad',L('tip.need'))+kv('ops',L('ui.work'),pb.work,'',L('tip.work'))+kv('crown','AGI','+'+pb.agi,'agi')+'</p>'+
+  dialog(esc(pname(pid)),ic('atom'),'<p class="flavor">'+esc(L('prob.'+pid+'.text'))+'</p><p class="kvs">'+needTag(pb,p.model?p.model.cap:0)+kv('ops',L('ui.work'),pb.work,'',L('tip.work'))+kv('crown','AGI','+'+pb.agi,'agi')+'</p>'+
     (by!=null?'<p>'+logo(s.ps[by].f)+ic('check')+esc(nm(by))+'</p>':'')+'<p class="usage">'+esc(L('tip.problem'))+'</p>',
     by==null?btn('atom',L('ui.target'),'psel',{cls:'sm go',attrs:'data-pid="'+pid+'"'}):'',{kind:'pinfo',pid});
 }
@@ -1002,7 +1042,9 @@ function pickDialog(){
       '<p class="stepper"><em>'+L('ui.offer')+'</em>'+btn('down','','pdown',{cls:'sm',tip:'−1'})+'<b>'+picker.amt+'</b>'+btn('up','','pup',{cls:'sm',tip:'+1',off:picker.amt>=p.cash})+'</p>';
     acts=btn('sign',L('ui.offer'),'pkgo',{cls:'sm go',off:picker.cid==null,why:[L('why.pick')]});
   }else{
-    body='<div class="picks">'+s.ps.map((q,i)=>i===ME||!q.data.length?'':'<button class="pk" data-act="pk" data-t="'+i+'" aria-pressed="'+(picker.target===i)+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><b class="star">'+Math.max(...q.data.map(d=>d.q))+'★</b></button>').join('')+'</div>';
+    // 所有对手都列出；没有可投毒数据的置灰并写明原因（不再悄悄省略）。
+    body='<div class="picks">'+s.ps.map((q,i)=>i===ME?'':q.data.length?'<button class="pk" data-act="pk" data-t="'+i+'" aria-pressed="'+(picker.target===i)+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><b class="star">'+Math.max(...q.data.map(d=>d.q))+'★</b></button>':
+      '<button class="pk off" aria-disabled="true" data-why="'+esc(L('why.noIdleData'))+'" title="'+esc(nm(i)+' — '+L('why.noIdleData'))+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><small>'+esc(L('why.noIdleData'))+'</small></button>').join('')+'</div>';
     acts=btn('skull',L('card.poison.name'),'pkgo',{cls:'sm go',off:picker.target==null,why:[L('why.pick')]});
   }
   dialog(esc(L('card.'+c+'.name')),'<span class="price">'+ic('coin')+R.CARDS[c].cost+'</span>','<p class="usage">'+esc(L('card.'+c+'.effect'))+'</p>'+body,acts,{kind:'pick'});
@@ -1035,7 +1077,9 @@ document.addEventListener('click',e=>{
     case 'start':start();break;
     case 'bid':act({t:'bid',amt:+el.dataset.amt});break;
     case 'pass':act({t:'pass'});break;
-    case 'tok':{const k=el.dataset.k,id=+el.dataset.id;if(touch)tokInfo(k,id,true);else if(el.getAttribute('aria-disabled')==='true'){if(el.dataset.why)toast(el,el.dataset.why)}else toggle(k,id);break}
+    case 'passkind':{const k=s.lots[s.lotIdx].kind;if(passKind.round!==s.round)passKind={round:s.round,kinds:[]};passKind.kinds.push(k);act({t:'pass'});break}
+    // 点一下直接放进 / 移出训练台（触屏也一样）；长按或右键看详情。
+    case 'tok':{const k=el.dataset.k,id=+el.dataset.id;if(el.getAttribute('aria-disabled')==='true'){if(el.dataset.why)toast(el,el.dataset.why)}else toggle(k,id);break}
     case 'tinfo':tokInfo(el.dataset.k,+el.dataset.id,false);break;
     case 'tokset':toggle(el.dataset.k,+el.dataset.id);if(dlg.open&&dlg.dataset.stack)stackDialog(dlg.dataset.stack);else closeDlg();break;
     case 'stack':stackDialog(el.dataset.k);break;
@@ -1056,8 +1100,10 @@ document.addEventListener('click',e=>{
     case 'rcounter':act({t:'counter',amt:counter});break;
     case 'cup':counter++;render();break;
     case 'cdown':counter=Math.max(0,counter-1);render();break;
-    case 'sell':if(sellArm!==el.dataset.card){sellArm=el.dataset.card;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},3000);render();break}
-      sellArm=null;cardOut(el.dataset.card,true);act({t:'sell',card:el.dataset.card});break;
+    // 变卖要点两次，按手牌位置（同名的两张互不影响）；弹窗里的变卖用 -1。
+    case 'sell':{const hi=el.dataset.hi!=null?+el.dataset.hi:-1-s.ps[ME].hand.indexOf(el.dataset.card);
+      if(sellArm!==hi){sellArm=hi;clearTimeout(sellT);sellT=setTimeout(()=>{sellArm=null;render()},3000);render();break}
+      sellArm=null;cardOut(el.dataset.card,true);act({t:'sell',card:el.dataset.card});break}
     case 'info':info(el.dataset.card);break;
     case 'kinfo':kinfo(+el.dataset.i);break;
     case 'playinfo':playInfo(+el.dataset.k);break;
@@ -1078,7 +1124,7 @@ document.addEventListener('click',e=>{
     case 'depok':depSeen=s.round;beat=null;render();break;
     case 'dpk':{const id=+el.dataset.id,n=R.over(s.ps[ME],s.pend[0].kind);dsel=dsel.includes(id)?dsel.filter(x=>x!==id):dsel.concat(id).slice(-n);overlay();break}
     case 'dgo':{const k=s.pend[0].kind,ids=dsel;dsel=[];act({t:'discard',kind:k,ids});break}
-    case 'cand':cand=+el.dataset.id;render();break;
+    case 'cand':if(cand!==+el.dataset.id){cand=+el.dataset.id;render()}break;
     case 'publish':act({t:'deploy',pick:cand,names});break;
     case 'shelve':act({t:'deploy',pick:null,names});break;
     case 'share-ok':shareSeen=s.round;render();break;
@@ -1107,8 +1153,8 @@ document.addEventListener('click',e=>{
 function stepReplay(){
   clearTimeout(timer);
   if(view!=='replay'||!replay.play)return;
-  if(replay.step>=s.hist.length){replay.play=false;stage();return}
-  timer=setTimeout(()=>{if(view!=='replay')return;replay.step++;replay.hov=0;stage();stepReplay()},(window.__fast?60:still?200:1100)/replay.speed);
+  if(replay.step>=s.hist.length){replay.play=false;stage();band();return}
+  timer=setTimeout(()=>{if(view!=='replay')return;replay.step++;replay.hov=0;stage();band();stepReplay()},(window.__fast?60:still?200:1100)/replay.speed);
 }
 function rgo(n){replay.step=Math.max(1,Math.min(s.hist.length,n));replay.play=false;replay.hov=0;clearTimeout(timer);render()}
 let cKey='';
@@ -1121,10 +1167,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.class
   if(e.key==='Escape'&&!$('#ov').hidden&&!$('#dlg').open){const b=$('#ov .go');if(b)b.click();return}
   if(view==='replay'&&!$('#dlg').open&&!/INPUT|TEXTAREA/.test(e.target.tagName)){if(e.key==='ArrowLeft'){e.preventDefault();rgo(replay.step-1)}else if(e.key==='ArrowRight'){e.preventDefault();rgo(replay.step+1)}else if(e.key===' '){e.preventDefault();$('[data-act=rtoggle]').click()}}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click()}});
-document.addEventListener('input',e=>{if(e.target.dataset.name)names[e.target.dataset.name]=e.target.value;if(e.target.classList.contains('scrub'))rgo(+e.target.value)});
+// 点进候选模型的名字框 = 同时选中这个候选（不会出现「改的是这个、发布的是那个」）。
+document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.closest('.tok[data-act=tok]');if(t){e.preventDefault();tokInfo(t.dataset.k,+t.dataset.id,true)}});
+document.addEventListener('focusin',e=>{const n=e.target.dataset&&e.target.dataset.name;if(n&&cand!==+n&&s&&s.phase==='deploy'){cand=+n;const fk=focusKey(e.target);render();restoreFocus(fk)}});
+document.addEventListener('input',e=>{if(e.target.dataset.name){names[e.target.dataset.name]=e.target.value;const b=$('.decbtn [data-act=publish] span');if(b&&+e.target.dataset.name===cand)b.textContent=L('ui.publishX',{m:e.target.value})}if(e.target.classList.contains('scrub'))rgo(+e.target.value)});
 // 回看图：悬停某一轮就显示那一轮的数值（触屏用点按）。
-document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.closest('.chart [data-r]');if(t&&view==='replay'&&replay.hov!==+t.dataset.r){replay.hov=+t.dataset.r;stage()}});
-document.addEventListener('pointerout',e=>{const t=e.relatedTarget;if(view==='replay'&&replay.hov&&e.target.closest&&e.target.closest('.chart svg')&&!(t&&t.closest&&t.closest('.chart svg'))){replay.hov=0;stage()}});
+document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.closest('.chart [data-r]');if(t&&view==='replay'&&replay.hov!==+t.dataset.r){replay.hov=+t.dataset.r;stage();band()}});
+document.addEventListener('pointerout',e=>{const t=e.relatedTarget;if(view==='replay'&&replay.hov&&e.target.closest&&e.target.closest('.chart svg')&&!(t&&t.closest&&t.closest('.chart svg'))){replay.hov=0;stage();band()}});
 // 拖放：资源库的牌拖到训练台（团队行 / 算力堆 / 数据堆，落在台面任意处也行）。
 let dragItem=null;
 function clearDrag(){dragItem=null;document.querySelectorAll('.dragging,.drop').forEach(x=>x.classList.remove('dragging','drop'));document.body.classList.remove('dragon')}
@@ -1138,7 +1187,7 @@ document.addEventListener('drop',e=>{const z=dropZone(e.target);if(!z)return;e.p
   if(k&&!inLine(k,+id))toggle(k,+id);else render()});
 
 try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.ps&&saved.phase!=='end'&&(saved.hist||[]).every(h=>h.snaps)){s=saved;view='game';evSeen=s.round;aucSeen=s.phase==='auction'?0:s.round;depSeen=['auction','ops'].includes(s.phase)?0:s.round;warnSeen=s.warned.length;if(s.phase==='settle'){shareSeen=s.round;if(!s.rolling)dieShown=s.round}}}catch{}
-window.__state=()=>s;
+window.__state=()=>s;window.__render=()=>render();
 window.__lang=v=>{lang=v;render()};
 smokeBg($('#bg'),still);
 render();
