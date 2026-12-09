@@ -624,3 +624,14 @@ test('SOTA：每轮结算时能力最高的已部署模型（并列取对齐低�
   const s=R.create([0,4],2,{humans:[]});s.ps[0].model={id:1,f:0,v:1,cap:5,safe:5};s.ps[1].model={id:2,f:4,v:1,cap:5,safe:3};
   assert.equal(R.frontier(s).seat,1,'同能力取对齐低者');
 });
+
+test('账单预估：闲置算力 = 当前时与结算收入一致；算力少了实际服务被封顶，持有市占类合同列入风险', ()=>{
+  const s=R.create([0,4,9,11],5,{humans:[]});const p=s.ps[0];
+  p.share=30;p.contracts=[{id:'k1',src:'offer',client:1,req:{k:'share',n:25},rew:{k:'cash',n:3},due:s.round,pen:{k:'cash',n:2}}];
+  const cap=R.capacity(p),full=R.forecast(s,p,cap),inc=R.incomeLines(s,p);
+  assert.equal(full.income,inc.total);assert.equal(full.served,inc.served);
+  const low=R.forecast(s,p,1),hi=R.forecast(s,p,10);
+  assert.equal(low.served,R.C.serve);assert.equal(hi.served,30);assert.ok(low.income<hi.income);
+  assert.deepEqual(low.risk,['k1']);assert.deepEqual(low.miss,['k1'],'今轮到期的合同算作会不达标');
+  assert.deepEqual(R.forecast(s,p,10).risk,[]);
+});
