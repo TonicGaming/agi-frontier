@@ -230,9 +230,10 @@ function me(){
     '<div class="cashbig" title="'+esc(L('ui.cash'))+'">'+ic('coin')+'<em>'+L('ui.cash')+'</em><b>'+p.cash+'</b></div>'+
     '<div class="ms'+(p.share>lim?' bad':'')+'" title="'+esc(L('tip.shareLim',{n:R.C.serve}))+'">'+ic('share')+'<em>'+L('ui.share')+'</em><b>'+p.share+'%</b><small>/'+lim+'%</small></div>'+
     '<div class="ms agi" title="'+esc('AGI / '+R.C.goal+' · #'+rk)+'">'+ic('crown')+'<em>AGI</em><b>'+p.agi+'</b><small>#'+rk+'</small></div>'+
-    '<button class="ms inc'+(inc.lost?' bad':'')+'" data-act="proj" title="'+esc(L('ui.proj')+': '+projLines(p))+'" aria-label="'+esc(L('ui.proj')+' +'+inc.total)+'">'+ic('trend')+'<em>'+L('ui.income')+'</em><b>+'+inc.total+'</b></button>'+
-    (p.contracts.length?'<div class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</div>':'')+stageTag(p)+
-    modelCard(p.model,p.f,'mine',sotaSeat()===ME)+jobBadges(ME)+'</section>';
+    // 一行：本轮预计收入、融资阶段、在做的项目、未完成的合同 / 里程碑。
+    '<div class="msx"><button class="ms inc'+(inc.lost?' bad':'')+'" data-act="proj" title="'+esc(L('ui.proj')+': '+projLines(p))+'" aria-label="'+esc(L('ui.proj')+' +'+inc.total)+'">'+ic('trend')+'<em>'+L('ui.income')+'</em><b>+'+inc.total+'</b></button>'+stageTag(p)+jobBadges(ME)+
+    (p.contracts.length?'<span class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</span>':'')+'</div>'+
+    modelCard(p.model,p.f,'mine',sotaSeat()===ME)+'</section>';
 }
 // 资源库：人才库 / 算力库 / 数据库 / 市场分析。hl 是正在拍的那一类；live 为真时资源牌可拖进训练台。
 function libs(hl,live,market=true){
@@ -638,9 +639,9 @@ function sDeploy(after){
   const bar=to?'<div class="pies" aria-label="'+esc(L('ui.share'))+'">'+pie(before)+ic('right')+pie(to)+'</div>':'';
   const capped=after?s.ps.map((p,i)=>s.shareRaw[i]>p.share?'<span class="tag warn" title="'+esc(L('tip.capped'))+'">'+logo(p.f)+ic('chip')+'−'+(s.shareRaw[i]-p.share)+'%</span>':'').join(''):'';
   const empty=!reveals&&!solves?'<div class="rv hidden">'+ic('archive')+'<h3>—</h3></div>':'';
-  return '<section class="scene deploy"><h2 class="title">'+ic('rocket')+(after?L('ui.reshare'):L('ui.launch'))+'</h2><div class="reveals">'+reveals+solves+empty+'</div>'+
+  return '<section class="scene deploy"><h2 class="title">'+ic('rocket')+(after?L('ui.reshare'):L('ui.launch'))+'</h2><div class="reveals'+(s.reveals.length+(s.solves||[]).length>4?' many':'')+'">'+reveals+solves+empty+'</div>'+
     '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(capped?'<div class="stamps">'+capped+'</div>':'')+
-    '<div class="row">'+bar+(after?btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'}):'')+'</div>'+board(after?s.shareMid:s.ps.map(p=>p.share))+'</div></section>';
+    '<div class="row">'+bar+(after?btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'}):'')+'</div>'+(after?board(s.shareMid):market())+'</div></section>';
 }
 
 function sSettle(){

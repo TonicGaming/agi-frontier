@@ -1425,7 +1425,6 @@ dialog.nointro[open]{animation:none}
 .pies{display:flex;align-items:center;gap:10px}
 .pies .pie{width:110px;height:110px}
 /* 对手回合舞台：盖在中央训练台上 */
-.scene.ops{position:relative}
 .tstage{grid-column:2;grid-row:2;z-index:6;align-self:start;display:grid;gap:8px;padding:12px 14px;border-top:5px solid var(--c);box-shadow:var(--sh3);animation:dlgIn .25s var(--ease) both;max-height:100%;overflow:auto}
 .tstage .th{display:flex;align-items:center;gap:8px;min-width:0}
 .tstage .th .logo{font-size:var(--t5)}
@@ -1524,3 +1523,32 @@ dialog.nointro[open]{animation:none}
 .sotaw{max-width:100%;min-width:0}
 .sotaw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 @media (max-width:700px){.sotaw small{display:none}}
+/* 开训 / 攻关键在训练台里始终可见：台面内容多时滚动，按钮行贴底。 */
+@media (min-width:901px) and (min-height:521px),(min-width:701px) and (min-height:521px) and (orientation:landscape){
+  .bench>.launch{position:sticky;bottom:-12px;z-index:3;margin:0 -12px -12px;padding:8px 12px 12px;background:var(--card);box-shadow:0 -6px 10px -8px hsl(var(--h) 30% 20%/.25)}
+  .bottom .mkt{grid-template-columns:72px minmax(0,1fr)}.bottom .mkt .pie{width:72px;height:72px}
+}
+/* 窄桌面：小条里的 SOTA 只留图标（名字在悬停提示里），进度点变窄。 */
+@media (max-width:1100px){
+  .oc .sota b{display:none}.oc .sota{padding:0 2px}
+  .oc .pips i{width:5px}
+  .oc{gap:4px;padding-right:7px}
+}
+@media (max-width:1100px){
+  .oc .stg .i{display:none}.oc .stg{padding:0 4px}
+  .oc{gap:3px;padding-right:5px}
+  .oc .pips{gap:1px}.oc .pips i{width:4px}
+}
+/* 对手回合舞台不盖住训练台底部的开训 / 攻关行。 */
+@media (min-width:901px) and (min-height:521px),(min-width:701px) and (min-height:521px) and (orientation:landscape){
+  .tstage{max-height:calc(100% - 96px)}
+}
+.msx{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.msx:empty{display:none}
+.msx .jbs{grid-column:auto;min-height:26px;padding:2px 6px;gap:2px 6px}
+.msx .jb .jbar{width:28px;min-width:28px}
+.mystat .msx{grid-column:1/-1;gap:4px 8px}
+.msx .obl{display:inline-flex;grid-column:auto}
+.msx .ms.inc b{font-size:var(--t2)}
+@media (max-width:1100px){.msx .ms.inc em{display:none}.msx{gap:3px 5px}}
+.reveals.many{zoom:.66}
