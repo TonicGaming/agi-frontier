@@ -518,7 +518,10 @@ function contrib(x){
       '<small>÷2</small><span class="lim" title="'+esc(L('tip.dataCap',{raw:x.qs.map(q=>q+'★').join('+'),q:x.q}))+'">'+ic('db')+L('ui.limit')+' '+x.ceil+'</span>'+(bonus?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+bonus+'</span>':'')+
       '<b class="out">+'+x.gains[0]+(x.gains[5]>x.gains[0]?'–'+x.gains[5]:'')+'</b><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b>',L('tip.contribCap'))+
     row('sf','shield',L('ui.safe'),sg('sfs','shield',x.S,L('stat.safe'))+sg('dat','db',x.q,L('lim.data'),x.q+'★'),'',
-      '<small>÷2</small>'+(ab?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+ab+'</span>':'')+'<b class="out">+'+x.align+'</b>',L('tip.contribSafe'))+'</div>';
+      '<small>÷2</small>'+(ab?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+ab+'</span>':'')+'<b class="out">+'+x.align+'</b>',L('tip.contribSafe'))+
+    // 工期 = 工作量 ÷（算力 + 工程 + 3），最少 2 轮；工+安组合再减 1。
+    row('tm','clock',L('ui.rounds'),sg('cmp','chip',x.C,L('lim.compute'))+sg('eng','eng',x.E,L('stat.eng'))+sg('d6','ops',3,L('ui.baseRate')),'',
+      '<small>'+L('ui.work')+' '+x.work+' ÷ '+(x.C+x.E+3)+'</small>'+(x.combos.includes('ES')?'<span class="bo" title="'+esc(L('tip.combo'))+'">−1</span>':'')+'<b class="out">'+L('ui.nRounds',{n:x.rounds})+'</b>',L('tip.contribTime'))+'</div>';
 }
 // 部署后的市占变化：一张居中的大环图从旧份额转到新份额，旁边逐家列 旧 → 新 和增减。
 function shareShift(a,b){

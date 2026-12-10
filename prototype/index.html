@@ -1629,6 +1629,8 @@ dialog.nointro[open]{animation:none}
   .cbrow{grid-template-columns:3.4em minmax(0,1fr);}
   .cbrow .cres{grid-column:1/-1;flex-wrap:wrap}
 }
+
+.sg.eng{background:hsl(28 70% 42%)}.cbrow.tm .out{font-size:var(--t0)}
 </style>
 </head>
 <body>
@@ -1861,7 +1863,7 @@ const T={
   'tip.infer':['没投入训练或攻关的算力，每点可服务 {n}% 市占','Compute not in training or problems; each point serves {n}% share'],'tip.income':['下次结算预计收入','Expected income next settlement'],'tip.wage':['每次开工支付','Paid per job'],
   'tip.dataQ':['有效星级','Effective stars'],'tip.fee':['工资 {w} − 工程折扣 {d}','Wages {w} − engineering discount {d}'],'tip.need':['已部署模型能力门槛','Deployed capability required'],
   'tip.rate':['每轮进度 = 研究 + ⌊算力 ÷ 2⌋ + ⌊模型能力 ÷ 3⌋','Progress a round = research + ⌊compute ÷ 2⌋ + ⌊model cap ÷ 3⌋'],'tip.work':['所需进度','Progress needed'],
-  'ui.contrib':['增幅构成','Gain breakdown'],'tip.contribCap':['能力 =（研究 + ⌊算力÷2⌋ + D6）÷2，不超过数据上限，再加组合 / 特长','Capability = (research + ⌊compute÷2⌋ + D6) ÷ 2, capped by data, plus synergy'],'tip.contribSafe':['对齐 =（安全 + 数据星级）÷2，再加组合 / 特长','Alignment = (safety + data stars) ÷ 2, plus synergy'],'tip.waste':['超过数据上限，白费','Over the data cap, wasted'],'tip.dataCap':['{raw} → 有效 {q}★，上限 = 星级 × 2','{raw} → effective {q}★, cap = stars × 2'],
+  'ui.contrib':['增幅构成','Gain breakdown'],'ui.baseRate':['基础速度','Base rate'],'tip.contribTime':['工期 = 工作量 ÷（算力 + 工程 + 3），最少 2 轮','Rounds = work ÷ (compute + engineering + 3), at least 2'],'tip.contribCap':['能力 =（研究 + ⌊算力÷2⌋ + D6）÷2，不超过数据上限，再加组合 / 特长','Capability = (research + ⌊compute÷2⌋ + D6) ÷ 2, capped by data, plus synergy'],'tip.contribSafe':['对齐 =（安全 + 数据星级）÷2，再加组合 / 特长','Alignment = (safety + data stars) ÷ 2, plus synergy'],'tip.waste':['超过数据上限，白费','Over the data cap, wasted'],'tip.dataCap':['{raw} → 有效 {q}★，上限 = 星级 × 2','{raw} → effective {q}★, cap = stars × 2'],
   'tip.dist':['D6 每面对应的能力增幅','Capability gain per D6 face'],'tip.capGain':['完工时掷 D6','Rolled on completion'],'tip.safeGain':['完工时固定增加','Fixed on completion'],
   'tip.inferAfter':['闲置算力 {a} → {b} · 可服务 {l}%，当前市占 {s}%；投入的牌本轮不服务','Idle compute {a} → {b} · serves {l}%, share now {s}%; committed cards cannot serve this round'],
   'tip.combo':['团队里两人各在一项 ≥3','Two members each ≥3 in one stat'],'tip.term':['剩余轮数','Rounds left'],'tip.pen':['到期未达标的罚则','Penalty if unmet by the deadline'],
@@ -3508,7 +3510,10 @@ function contrib(x){
       '<small>÷2</small><span class="lim" title="'+esc(L('tip.dataCap',{raw:x.qs.map(q=>q+'★').join('+'),q:x.q}))+'">'+ic('db')+L('ui.limit')+' '+x.ceil+'</span>'+(bonus?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+bonus+'</span>':'')+
       '<b class="out">+'+x.gains[0]+(x.gains[5]>x.gains[0]?'–'+x.gains[5]:'')+'</b><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b>',L('tip.contribCap'))+
     row('sf','shield',L('ui.safe'),sg('sfs','shield',x.S,L('stat.safe'))+sg('dat','db',x.q,L('lim.data'),x.q+'★'),'',
-      '<small>÷2</small>'+(ab?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+ab+'</span>':'')+'<b class="out">+'+x.align+'</b>',L('tip.contribSafe'))+'</div>';
+      '<small>÷2</small>'+(ab?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+ab+'</span>':'')+'<b class="out">+'+x.align+'</b>',L('tip.contribSafe'))+
+    // 工期 = 工作量 ÷（算力 + 工程 + 3），最少 2 轮；工+安组合再减 1。
+    row('tm','clock',L('ui.rounds'),sg('cmp','chip',x.C,L('lim.compute'))+sg('eng','eng',x.E,L('stat.eng'))+sg('d6','ops',3,L('ui.baseRate')),'',
+      '<small>'+L('ui.work')+' '+x.work+' ÷ '+(x.C+x.E+3)+'</small>'+(x.combos.includes('ES')?'<span class="bo" title="'+esc(L('tip.combo'))+'">−1</span>':'')+'<b class="out">'+L('ui.nRounds',{n:x.rounds})+'</b>',L('tip.contribTime'))+'</div>';
 }
 // 部署后的市占变化：一张居中的大环图从旧份额转到新份额，旁边逐家列 旧 → 新 和增减。
 function shareShift(a,b){

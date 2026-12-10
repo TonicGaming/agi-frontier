@@ -1623,3 +1623,5 @@ dialog.nointro[open]{animation:none}
   .cbrow{grid-template-columns:3.4em minmax(0,1fr);}
   .cbrow .cres{grid-column:1/-1;flex-wrap:wrap}
 }
+
+.sg.eng{background:hsl(28 70% 42%)}.cbrow.tm .out{font-size:var(--t0)}
