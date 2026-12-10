@@ -483,10 +483,8 @@ function sBench(){
     const maxG=Math.max(...x.gains,1);
     const dist='<div class="dist" title="'+esc(L('tip.dist'))+'">'+x.gains.map((g,k)=>'<div><b>'+(has?'+'+g:'')+'</b><span style="height:'+(has?Math.round(100*g/Math.max(6,maxG)):4)+'%"></span><i>'+(k+1)+'</i></div>').join('')+'</div>';
     // 一行规则 + 瓶颈：数据定上限，研究和算力定潜力；按 D6 = 4 时卡住增幅的那一项标出来。
-    const LIM_IC={data:'db',res:'res',compute:'chip'};
     // 数据一条链：原始星级 → 有效星级 → 上限 2q → 公司 / 组合加成 → 显示的增幅区间。
-    const bonus=x.gains[0]-Math.max(1,Math.min(Math.floor((1+x.R+Math.floor(x.C/2))/2),x.ceil));
-    rule=has&&sel.data.length?'<div class="gainrule lim-'+x.limit+'" title="'+esc(L('tip.gainRule'))+'">'+ic('db')+'<span>'+L('ui.dataChain',{raw:x.qs.map(q=>q+'★').join('+'),q:x.q,cap:x.ceil,bonus:bonus?L('ui.bonus',{n:bonus}):'',lo:x.gains[0],hi:x.gains[5]})+'</span><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b></div>':
+    rule=has&&sel.data.length?contrib(x):
       '<div class="gainrule lim-data">'+ic('db')+'<span>'+L('ui.noDataGain')+'</span></div>';
     fore=metric('clock',L('ui.rounds'),has?x.rounds:'–','',L('ui.rounds'))+metric('bolt',L('ui.cap'),has?'+'+x.gains[0]+'–'+x.gains[5]:'–','cap',L('tip.capGain'))+dist+
       metric('shield',L('ui.safe'),has?'+'+x.align:'–','sf',L('tip.safeGain'))+fee;
@@ -507,6 +505,32 @@ function billLine(p,cap){
   const b=R.forecast(s,p,cap),now=R.forecast(s,p,R.capacity(p)),names=b.risk.map(id=>{const c=p.contracts.find(c=>c.id===id);return c.src==='fin'?L('stage.'+c.card):L('client.'+c.client)});
   return '<span class="bill'+(b.risk.length?' bad':'')+'" data-cap="'+cap+'" title="'+esc(L('ui.bill'))+'">'+ic('ledger')+'<b>'+L('ui.billLine',{s:b.served,i:b.income})+'</b>'+(b.income!==now.income?'<small>('+(b.income-now.income)+')</small>':'')+(b.risk.length?'<strong>'+esc(L('ui.billRisk',{list:names.join('、')}))+'</strong>':'')+'</span>';
 }
+// 增幅构成：能力 =（研究 + ⌊算力÷2⌋ + D6）÷2，数据星级×2 封顶，再加组合 / 特长；对齐 =（安全 + 数据星级）÷2 再加成。
+// 每段宽度按它往括号里加的点数画，超过数据上限的部分打斜纹（白费）。
+function contrib(x){
+  const LIM_IC={data:'db',res:'res',compute:'chip'},h=Math.floor(x.C/2),tot=x.R+h+6,keep=Math.min(100,(2*x.ceil+1)*100/tot);
+  const bonus=x.gains[0]-Math.max(1,Math.min(Math.floor((1+x.R+h)/2),x.ceil)),ab=x.align-Math.floor((x.S+x.q)/2);
+  const sg=(cls,icn,n,lab,txt)=>n>0?'<i class="sg '+cls+'" style="flex:'+n+'" title="'+esc(lab+' '+(txt||n))+'">'+(n>1?ic(icn):'')+'<b>'+(txt||n)+'</b></i>':'';
+  const row=(cls,icn,lab,segs,waste,res,tip)=>'<div class="cbrow '+cls+'" title="'+esc(tip)+'"><span class="cl">'+ic(icn)+lab+'</span><div class="ctrack">'+segs+waste+'</div><span class="cres">'+res+'</span></div>';
+  return '<div class="contrib lim-'+x.limit+'" aria-label="'+esc(L('ui.contrib'))+'">'+
+    row('cap','bolt',L('ui.cap'),sg('res','res',x.R,L('lim.res'))+sg('cmp','chip',h,L('lim.compute')+' '+x.C+'÷2')+sg('d6','dice',1,'D6')+sg('d6 var','dice',5,'D6','–6'),
+      keep<100?'<span class="waste" style="left:'+keep.toFixed(1)+'%" title="'+esc(L('tip.waste'))+'"></span>':'',
+      '<small>÷2</small><span class="lim" title="'+esc(L('tip.dataCap',{raw:x.qs.map(q=>q+'★').join('+'),q:x.q}))+'">'+ic('db')+L('ui.limit')+' '+x.ceil+'</span>'+(bonus?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+bonus+'</span>':'')+
+      '<b class="out">+'+x.gains[0]+(x.gains[5]>x.gains[0]?'–'+x.gains[5]:'')+'</b><b class="bn">'+ic(LIM_IC[x.limit])+L('ui.bottleneck')+' '+L('lim.'+x.limit)+'</b>',L('tip.contribCap'))+
+    row('sf','shield',L('ui.safe'),sg('sfs','shield',x.S,L('stat.safe'))+sg('dat','db',x.q,L('lim.data'),x.q+'★'),'',
+      '<small>÷2</small>'+(ab?'<span class="bo" title="'+esc(L('tip.combo'))+'">+'+ab+'</span>':'')+'<b class="out">+'+x.align+'</b>',L('tip.contribSafe'))+'</div>';
+}
+// 部署后的市占变化：一张居中的大环图从旧份额转到新份额，旁边逐家列 旧 → 新 和增减。
+function shareShift(a,b){
+  let a0=0,b0=0;const so=sotaSeat(),sum=b.reduce((x,y)=>x+y,0);
+  const arcs=s.ps.map((p,i)=>{const h='<circle class="arc" pathLength="100" cx="50" cy="50" r="36" style="--c:'+color(p.f)+';--l0:'+a[i]+';--o0:'+(-a0)+';--l1:'+b[i]+';--o1:'+(-b0)+'"><title>'+esc(nm(i)+' '+a[i]+'% → '+b[i]+'%')+'</title></circle>';a0+=a[i];b0+=b[i];return h}).join('');
+  const rows=s.ps.map((_,i)=>i).sort((x,y)=>b[y]-b[x]||x-y).map((i,k)=>{const p=s.ps[i],d=b[i]-a[i],cut=s.shareRaw[i]-p.share;
+    return '<div class="shrow'+(i===ME?' me':'')+'" style="--c:'+color(p.f)+';animation-delay:'+(.5+k*.12)+'s">'+logo(p.f)+'<b class="nm">'+(p.model?esc(mname(p.model)):esc(nm(i)))+'</b>'+(so===i?sotaTag('mini'):'')+'<span class="kvs">'+capSafe(p.model)+'</span>'+
+      '<span class="fromto">'+a[i]+'%'+ic('right')+'<b>'+b[i]+'%</b></span><span class="dl '+(d>0?'up':d<0?'dn':'')+'">'+(d?ic(d>0?'up':'down')+Math.abs(d):'–')+'</span>'+
+      (cut>0?'<span class="tag warn" title="'+esc(L('tip.capped'))+'">'+ic('chip')+'−'+cut+'%</span>':'')+'</div>'}).join('');
+  return '<div class="shift" aria-label="'+esc(L('ui.share'))+'"><div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+b[i]+'%').join(', '))+'"><circle class="ring" cx="50" cy="50" r="36"/>'+arcs+'</svg>'+
+    '<span class="mid" title="'+esc(L('ui.share'))+'">'+ic('pie')+'<b>'+sum+'%</b></span></div><div class="shrows">'+rows+'</div></div>';
+}
 // 正在跑的训练：团队、算力、数据、进度、剩余轮数、预计能力 / 对齐、何时完工、放弃训练。
 function trainRun(j){
   const p=s.ps[ME],csum=j.compute.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean).reduce((n,c)=>n+c.v,0),done=j.plan.rounds-j.left;
@@ -516,7 +540,7 @@ function trainRun(j){
     '<div class="kvs">'+kv('chip',L('lib.compute'),csum,'cap')+kv('db',L('lib.data'),j.plan.qs.map(q=>q+'★').join(' ')+' → '+j.plan.q+'★')+'</div>'+
     '<div class="tprog"><span class="jbar"><i style="width:'+Math.round(done*100/j.plan.rounds)+'%"></i></span>'+kv('clock',L('ui.left'),L('ui.nRounds',{n:j.left}))+'</div>'+
     '<div class="kvs">'+kv('bolt',L('ui.predCap'),bc+' → '+(bc+j.plan.gains[0])+(j.plan.gains[5]>j.plan.gains[0]?'–'+(bc+j.plan.gains[5]):''),'cap',L('tip.capGain'))+kv('shield',L('ui.predSafe'),bs+' → '+(bs+j.plan.align+j.red),'sf',L('tip.safeGain'))+'</div>'+
-    '<p class="when">'+ic('rocket')+L('ui.doneAt',{r:s.round+j.left-1})+'</p>'+
+    contrib(j.plan)+'<p class="when">'+ic('rocket')+L('ui.doneAt',{r:s.round+j.left-1})+'</p>'+
     '<div class="row">'+btn('x',L('act.quit'),'quit',{cls:'sm',off:w.length>0,why:w})+'</div></div>';
 }
 // 攻关中的各道题：题目、团队、算力、进度 / 工作量、预计轮数、同题对手进度、放弃。
@@ -666,12 +690,9 @@ function sDeploy(after){
   }
   const before=after?s.shareBefore:s.ps.map(p=>p.share),to=after?s.shareMid:null;
   // 市占：重分配前 → 后两张饼图（与常驻市场块同一个组件）。
-  const bar=to?'<div class="pies" aria-label="'+esc(L('ui.share'))+'">'+pie(before)+ic('right')+pie(to)+'</div>':'';
-  const capped=after?s.ps.map((p,i)=>s.shareRaw[i]>p.share?'<span class="tag warn" title="'+esc(L('tip.capped'))+'">'+logo(p.f)+ic('chip')+'−'+(s.shareRaw[i]-p.share)+'%</span>':'').join(''):'';
   const empty=!reveals&&!solves?'<div class="rv hidden">'+ic('archive')+'<h3>—</h3></div>':'';
   return '<section class="scene deploy"><h2 class="title">'+ic('rocket')+(after?L('ui.reshare'):L('ui.launch'))+'</h2><div class="reveals'+(s.reveals.length+(s.solves||[]).length>4?' many':'')+'">'+reveals+solves+empty+'</div>'+
-    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(capped?'<div class="stamps">'+capped+'</div>':'')+
-    '<div class="row">'+bar+(after?btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'}):'')+'</div>'+(after?board(s.shareMid):market())+'</div></section>';
+    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(after?shareShift(before,to)+'<div class="row">'+btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'})+'</div>':market())+'</div></section>';
 }
 
 function sSettle(){

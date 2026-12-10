@@ -1572,3 +1572,54 @@ dialog.nointro[open]{animation:none}
 .pk.off{opacity:.5;cursor:not-allowed}
 .pk.off small{font-size:var(--t-2);color:var(--mute)}
 .prob s,.kv s{color:var(--mute);font-weight:500}
+
+/* 增幅构成：每段 = 它往公式里加的点数；斜纹 = 超过数据上限白费的部分 */
+.contrib{display:grid;gap:5px;padding:6px 10px;border-radius:10px;background:var(--card2);box-shadow:var(--in)}
+.cbrow{display:grid;grid-template-columns:3.8em minmax(90px,1fr) auto;gap:8px;align-items:center;font:700 var(--t-1)/1 var(--body)}
+.cbrow .cl{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.cbrow.cap .cl{color:var(--cap)}.cbrow.sf .cl{color:var(--safe)}
+.ctrack{position:relative;display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--bg2)}
+.sg{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;overflow:hidden;color:#fff;font-style:normal;white-space:nowrap;box-shadow:inset -1px 0 0 hsl(0 0% 100%/.5);transform-origin:left;animation:sgIn var(--d3) var(--ease) both}
+.sg .i{width:12px;height:12px;flex:none}
+.sg.res{background:var(--cap)}.sg.cmp{background:var(--compute)}.sg.d6{background:var(--ink)}
+.sg.var{background:repeating-linear-gradient(90deg,hsl(var(--h) 12% 38%) 0 6px,hsl(var(--h) 12% 46%) 6px 12px)}
+.sg.sfs{background:var(--safe)}.sg.dat{background:var(--data-hi)}
+.waste{position:absolute;top:0;bottom:0;right:0;border-left:2px solid var(--data-hi);background:repeating-linear-gradient(135deg,hsl(0 0% 100%/.6) 0 4px,hsl(0 0% 100%/.2) 4px 8px)}
+.cres{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cres small{color:var(--mute)}
+.cres .lim{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:hsl(36 60% 90%);color:hsl(28 80% 30%)}
+.cres .bo{padding:2px 6px;border-radius:999px;background:var(--bg2)}
+.cres .out{min-width:2.6em;text-align:right;font:800 var(--t2)/1 var(--display)}
+.cbrow.cap .out{color:var(--cap)}.cbrow.sf .out{color:var(--safe)}
+.cres .bn{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:var(--ink);color:var(--card)}
+.contrib.lim-data .bn{background:var(--data-hi)}.contrib.lim-compute .bn{background:var(--compute)}.contrib.lim-res .bn{background:var(--cap)}
+@keyframes sgIn{from{transform:scaleX(0)}}
+.trun .contrib{max-width:640px}
+
+/* 部署后市占变化：居中大环图，旧份额转到新份额 */
+.shift{display:grid;grid-template-columns:auto minmax(0,460px);justify-content:center;align-items:center;gap:32px;width:100%;padding:8px 0}
+.donut{position:relative;width:clamp(180px,30vh,280px);aspect-ratio:1}
+.donut>svg{width:100%;height:100%;transform:rotate(-90deg)}
+.donut .mid .i{width:22px;height:22px}
+.shift+.row{justify-content:center}
+.donut .ring{fill:none;stroke:var(--bg2);stroke-width:16}
+.donut .arc{fill:none;stroke:var(--c);stroke-width:16;stroke-dasharray:var(--l1) 100;stroke-dashoffset:var(--o1);animation:arcShift 1.4s var(--ease) .5s both}
+@keyframes arcShift{from{stroke-dasharray:var(--l0) 100;stroke-dashoffset:var(--o0)}}
+.donut .mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px;color:var(--mute)}
+.donut .mid b{font:800 var(--t8)/1 var(--display);color:var(--ink)}
+.shrows{display:grid;gap:8px}
+.shrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border-left:5px solid var(--c);background:var(--card);box-shadow:var(--sh1);animation:dlgIn .35s var(--ease) both}
+.shrow.me{box-shadow:0 0 0 2px var(--turn),var(--sh1)}
+.shrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 var(--t1)/1 var(--display)}
+.shrow .fromto{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font:700 var(--t0)/1 var(--display);white-space:nowrap}
+.shrow .fromto b{color:var(--ink);font-size:var(--t4)}
+.shrow .dl{display:inline-flex;align-items:center;gap:2px;min-width:3em;justify-content:center;padding:3px 7px;border-radius:999px;background:var(--bg2);font:800 var(--t0)/1 var(--display)}
+.shrow .dl.up{background:hsl(150 45% 88%);color:var(--safe)}.shrow .dl.dn{background:hsl(356 70% 92%);color:var(--doom)}
+@media (max-width:900px){
+  .shift{grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px}
+  .shrows{width:100%}
+  .shrow{grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 8px;padding:8px 10px}
+  .shrow .kvs{display:none}
+  .cbrow{grid-template-columns:3.4em minmax(0,1fr);}
+  .cbrow .cres{grid-column:1/-1;flex-wrap:wrap}
+}
