@@ -1625,3 +1625,68 @@ dialog.nointro[open]{animation:none}
 }
 
 .sg.eng{background:hsl(28 70% 42%)}.cbrow.tm .out{font-size:var(--t0)}
+
+/* The public table stays between the company seats and the player's cards. */
+#band .table-seats {gap:6px; margin:0; justify-content:center}
+.table-seats .oc {position:relative; flex:1 1 0; max-width:295px; display:flex; flex-wrap:wrap; justify-content:flex-start; border-radius:12px; padding:6px 9px; gap:4px 8px; min-width:0}
+.table-seats .ocn {display:block; flex:1 0 55%; text-align:left}
+.table-seats .oc .kv b {font-size:17px}
+.recent-actions, .recent-actions span, .table-status, .table-hits, .table-hits button {display:flex; align-items:center; gap:5px}
+.recent-actions {flex-basis:100%; min-height:16px}
+.thinking {position:absolute; right:8px; top:5px; background:var(--card); padding:0 6px; border-radius:10px; outline:2px solid var(--c)}
+#band .table-status {grid-column:1/-1; justify-self:end}
+.scene.ops {grid-template-columns:minmax(180px,1fr) minmax(0,2fr) minmax(220px,1fr); grid-template-rows:auto auto auto}
+.scene.ops>.public-market {grid-column:1; grid-row:2; min-width:0; padding:8px}
+.scene.ops>.libcol {grid-column:1/-1; grid-row:3; min-width:0}
+.scene.ops>.libcol .libs {display:flex; flex-wrap:wrap; justify-content:center}
+.scene.ops>.side .board {margin:0}
+.scene.ops>.bench.collapsed {align-content:start; min-height:160px}
+.table-play {position:relative; z-index:8; display:grid; justify-items:center; gap:8px; margin:auto; padding:16px; border-top:4px solid var(--c)}
+.table-line {position:fixed; z-index:40; pointer-events:none; height:3px; background:currentColor; transform-origin:left center}
+.table-hit {outline:3px solid #e34f59; outline-offset:2px}
+.table-hits {grid-column:1/-1; flex-wrap:wrap}
+.table-hits button {border:1px solid currentColor; border-radius:999px; padding:2px 6px}
+.donut {width:clamp(230px,46vh,420px)}
+.donut .arc {animation-duration:var(--arc-time,800ms); animation-delay:var(--delay,500ms)}
+@media(max-width:700px) {
+  #band .table-status {grid-row:auto}
+  #band .table-seats .oc {padding:3px; gap:2px 4px; min-height:48px}
+  .table-seats .oc .ord {display:none}
+  .table-seats .oc .kv b {font-size:16px}
+  .table-seats .ocn {font-size:11px; flex-basis:55%; overflow:hidden; text-overflow:ellipsis}
+  .scene.ops>.public-market {display:none}
+  .scene.ops>.side {grid-column:1/-1!important; grid-row:2!important}
+  .scene.ops>.bench {grid-column:1/-1!important; grid-row:3!important}
+  .scene.ops>.libcol {grid-column:1/-1!important; grid-row:4!important}
+  .scene.ops:has(.bench.collapsed)>.libcol {display:none}
+  .scene.ops>.bench.collapsed {min-height:0}
+  .donut {width:min(260px,100%)}
+}
+@media(min-width:701px) {
+  .scene.ops:has(.side [data-t=market][aria-selected=true])>.public-market {visibility:hidden}
+}
+@media(prefers-reduced-motion:reduce) {
+  .donut .arc {animation:none}
+}
+.table-delta {position:fixed; z-index:41; color:#d12638; background:var(--card); padding:2px 6px; border-radius:8px; pointer-events:none; font-size:18px}
+.scene.ops>.libcol .libs {flex-direction:row; align-items:stretch}
+.scene.ops>.libcol .lib {flex:1 1 0; min-width:0}
+.scene.ops>.libcol .tokens {flex-wrap:nowrap; overflow-x:auto}
+.scene.ops>.bench {overflow:auto}
+.scene.ops>.side .tabs {flex-wrap:wrap}
+.scene.deploy .shift+.row {position:sticky; bottom:0; z-index:3; background:var(--card); padding:4px}
+@media(min-width:901px){
+  #band .table-seats {padding-right:210px}
+  #band:has(.table-seats) .table-status {grid-row:2; align-self:end; z-index:2}
+  .scene.ops>.side [data-t=market] {display:none}
+  .scene.ops:has(.side [data-t=market][aria-selected=true])>.public-market {visibility:visible}
+  .scene.ops>.side .tabbody>.board {display:none}
+}
+@media(max-width:700px){
+  body:has(.scene.ops) .turnbox,body:has(.scene.ops) .mystat {position:static}
+  body:has(.scene.ops) #dock:not(:empty) {padding-bottom:8px}
+  .scene.ops>.libcol .libs {flex-direction:column}
+  #band:has(.table-seats) {position:relative}
+  .scene.ops>.side .mkt {grid-template-columns:104px minmax(0,1fr)}
+  .scene.ops>.side .mkt .pie {width:104px;height:104px}
+}

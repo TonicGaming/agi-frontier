@@ -2,6 +2,8 @@
 (function(){
 'use strict';
 const T={
+  'status.auction':['出价','Bid'],'status.ops':['出牌','Play'],'status.deploy':['发布','Deploy'],
+  'status.settle':['掷骰','Roll'],'status.end':['终局','End'],'tab.market':['市场','Market'],
   // ---------- 公司（英文名是恶搞名；中文模式下主名沿用英文恶搞名，副标题是中文名） ----------
   // ---------- 公司：英文戏仿名 en、中文戏仿名 cn；name 是当前语言的主名（中文模式下千鸭用中文名，其余沿用英文戏仿名），副标题显示另一种名字 ----------
   'ui.leaseBase':['市场租赁牌面价','Base market lease price'],'ui.leased':['已租给市场','Leased to market'],
