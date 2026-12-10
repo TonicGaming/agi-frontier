@@ -161,7 +161,7 @@ function turnStatus(){
   const icon={auction:'gavel',ops:'cards',deploy:'rocket',settle:'dice'}[phase]||'ledger';
   return '<div class="table-status">'+(s.ps[i]?logo(s.ps[i].f):'')+ic(icon)+'<b>'+L('status.'+phase)+'</b>'+
     btn('ff',speed<1?'3×':'1×','ff',{cls:'sm',tip:L('ui.ff')})+
-    (phase==='ops'?btn('next',L('ui.skip'),'skip',{cls:'sm',off:i===ME&&!beat&&!pending}):'')+'</div>';
+    (phase==='ops'?btn('next',L('ui.skip'),'skip',{cls:'sm',off:i===ME&&!beat&&!pending||!!s.mini}):'')+'</div>';
 }
 function opps(){
   const order=s.order||R.turnOrder(s),acting=shownSeat(),so=sotaSeat(),table=view==='game'&&['ops','deploy','settle'].includes(s.phase);
@@ -982,10 +982,21 @@ function animateAction(x,fx){
   if(!seat||!card||window.__fast)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const from=seat.getBoundingClientRect(),to=card.getBoundingClientRect();
-  if(!reduced)card.animate([
-    {transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scale(.25) rotateY(180deg)',opacity:.35},
-    {transform:'none',opacity:1}
-  ],{duration:D(350),easing:'ease-out'});
+  if(!reduced){
+    const flight=card.cloneNode(true);
+    flight.removeAttribute('data-act');
+    flight.setAttribute('aria-hidden','true');
+    flight.tabIndex=-1;
+    Object.assign(flight.style,{position:'fixed',left:to.left+'px',top:to.top+'px',width:to.width+'px',height:to.height+'px',margin:0,zIndex:42,pointerEvents:'none'});
+    document.body.append(flight);
+    card.style.opacity='0';
+    flight.animate([
+      {transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scale(.25) rotateY(180deg)',opacity:.45},
+      {transform:'none',opacity:1}
+    ],{duration:D(350),easing:'ease-out'}).finished.then(()=>{
+      flight.remove();card.style.opacity='';
+    });
+  }
   setTimeout(()=>{
     if(!card.isConnected)return;
     const target=fx.length?hitTarget(fx[0]):x.target!=null?$('.table-seats [data-seat="'+x.target+'"]'):$('.public-market');
