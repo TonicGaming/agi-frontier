@@ -1690,3 +1690,8 @@ dialog.nointro[open]{animation:none}
   .scene.ops>.side .mkt {grid-template-columns:104px minmax(0,1fr)}
   .scene.ops>.side .mkt .pie {width:104px;height:104px}
 }
+@media(min-width:901px){
+  #band:has(.table-seats) {position:relative}
+  #band:has(.table-seats) .table-status {position:absolute; right:12px; bottom:10px}
+  .scene.ops>.side.market-tab .tabbody {display:none}
+}
