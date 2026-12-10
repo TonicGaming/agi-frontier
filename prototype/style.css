@@ -1761,3 +1761,9 @@ path.hit-flash,.arc.hit-flash{animation:pathFlash var(--hft,.6s) steps(1,end) bo
 @media (prefers-reduced-motion:reduce){.donut .arc{transition:none}}
 .shrow .so:empty{display:none}
 .shrow:has(.so:empty) .nm{grid-column:span 2}
+.shrow .so .sota b{display:none}
+/* 赛道标记：位置全写在 left 里（真实位置 + 簇内偏移），居中用 translate。不再用 transform 定位，也不过渡：
+   以前 transform 既管定位又有 .6s 过渡，任何改 transform 的状态（曾经的 :active 缩放）都会让标记“飞走”。
+   标记每次重绘都是新节点，left 过渡从来不会真正播放，一并去掉。 */
+.mk{left:calc(var(--x,0%) + var(--dx,0) * var(--w));transform:none;translate:-50% 0;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
+.shrow .tag{justify-self:start}

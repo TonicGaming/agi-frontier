@@ -1767,6 +1767,12 @@ path.hit-flash,.arc.hit-flash{animation:pathFlash var(--hft,.6s) steps(1,end) bo
 @media (prefers-reduced-motion:reduce){.donut .arc{transition:none}}
 .shrow .so:empty{display:none}
 .shrow:has(.so:empty) .nm{grid-column:span 2}
+.shrow .so .sota b{display:none}
+/* 赛道标记：位置全写在 left 里（真实位置 + 簇内偏移），居中用 translate。不再用 transform 定位，也不过渡：
+   以前 transform 既管定位又有 .6s 过渡，任何改 transform 的状态（曾经的 :active 缩放）都会让标记“飞走”。
+   标记每次重绘都是新节点，left 过渡从来不会真正播放，一并去掉。 */
+.mk{left:calc(var(--x,0%) + var(--dx,0) * var(--w));transform:none;translate:-50% 0;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
+.shrow .tag{justify-self:start}
 </style>
 </head>
 <body>
@@ -3273,7 +3279,7 @@ function track(){
   for(const i of order){const g=groups[groups.length-1];if(g&&s.ps[i].agi-s.ps[g[g.length-1]].agi<th)g.push(i);else groups.push([i])}
   for(const g of groups){const pos=s.ps[g[0]].agi*100/R.C.goal,k=g.length,base=pos<k*th/2?0:pos>100-k*th/2?-(k-1):-(k-1)/2;g.forEach((i,j)=>{dx[i]=base+j})}
   const ticks=[0,20,40,60,80,100].map(v=>'<i class="tick" style="left:'+v*100/g+'%"><em>'+v+'</em></i>').join('');
-  const mk=s.ps.map((p,i)=>'<button class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';left:'+Math.min(100,p.agi*100/g)+'%;--dx:'+dx[i]+'" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'" aria-label="'+esc(nm(i)+' · AGI '+p.agi)+'">'+
+  const mk=s.ps.map((p,i)=>'<button class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';--x:'+Math.min(100,p.agi*100/g)+'%;--dx:'+dx[i]+'" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'" aria-label="'+esc(nm(i)+' · AGI '+p.agi)+'">'+
     '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b>'+(so===i?'<i class="msota" title="'+esc(L('tip.sota'))+'">'+ic('sota')+'</i>':'')+(p.jobs.length?'<i class="jdot" aria-hidden="true"></i>':'')+'</button>').join('');
   return '<div class="race" role="group" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+p.agi).join(', '))+'">'+
     '<div class="rail0"><i class="zone" style="left:'+R.C.warn*100/g+'%" title="'+esc(L('tip.zone',{n:R.C.warn}))+'"><em>'+ic('crown')+R.C.warn+'</em></i>'+ticks+'</div>'+mk+'</div>';
@@ -4189,8 +4195,8 @@ function redock(){if(view==='game'&&s&&s.phase!=='settle'&&s.phase!=='end'){dock
 // 一条对手颜色的线，从 a 的中心画到 b 的中心。
 function line(a,b,c,dur){
   if(!a||!b)return;
-  // 目标在可滚动的栏里（资源库、页签内容）被裁掉时先滚到看得见。
-  const box=b.closest('.libcol,.tabbody,.side,.bench,.shrows');if(box&&box.scrollHeight>box.clientHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
+  // 目标被可滚动的栏（资源库、页签内容）裁掉，或在窄屏的视口外时，先滚到看得见。
+  b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
   const o=a.getBoundingClientRect(),e=b.getBoundingClientRect(),xa=o.x+o.width/2,ya=o.y+o.height/2,xb=e.x+e.width/2,yb=e.y+e.height/2;
   const el=fxAdd(document.createElement('i'));el.className='table-line';
   Object.assign(el.style,{left:xa+'px',top:ya+'px',width:Math.hypot(xb-xa,yb-ya)+'px',color:c,transform:'rotate('+Math.atan2(yb-ya,xb-xa)+'rad)'});
@@ -4297,12 +4303,14 @@ function startBeat(seat){
 }
 // 跳过：对手剩下的动作立刻结算；指向我的动作（含正在演、还没命中的那一个）逐个补演线 + 命中。
 function skipAll(){
+  if(beat&&beat.quick)return; // 正在补演指向我的命中：不能再跳
   clearTimeout(timer);
   const cur=beat&&!beat.quick&&beat.me?s.plays[beat.k]:null,curK=beat&&beat.k,seen=beat&&performance.now()>=beat.hitAt;
   fxClear();rollFlush();
   const q=[];if(cur){const it=hitItem(cur,curK);if(seen)addHit(it);else q.push(it)}
   beat=null;pending=null;
-  while(s.phase==='ops'&&s.turn>=0&&s.ps[s.turn].bot&&!s.mini&&!s.pend?.length){
+  // 电脑的弃牌也在这里一起结算，否则会停在等它弃牌上。
+  while(s.phase==='ops'&&!s.mini&&(s.pend?.length?s.ps[s.pend[0].seat].bot:s.turn>=0&&s.ps[s.turn].bot)){
     const i=s.plays.length;R.apply(s,R.bot(s));
     s.plays.slice(i).forEach((x,j)=>q.push(hitItem(x,i+j)));
   }
@@ -4366,6 +4374,7 @@ function shareStart(){
 function shareRun(){
   if(!shareSeq||shareSeq.started||shareSeq.done)return;
   shareSeq.started=true;
+  const dn=vis('.donut');if(dn){const r=dn.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)dn.scrollIntoView({block:'center',behavior:'instant'})}
   const a=s.shareBefore,b=s.shareMid,round=s.round,hit=shareSeq.hit;
   const launched=(s.launches||[]).filter(l=>l.m),shelved=(s.launches||[]).filter(l=>!l.m);
   const v=a.slice();let t=D(400);
