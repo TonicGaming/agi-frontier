@@ -2158,7 +2158,9 @@ html:root{
     height:100%;overflow:hidden;
     body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;min-height:0;overflow:hidden;padding-bottom:0}
     #band{position:relative;grid-template-columns:minmax(0,1fr) auto auto auto;gap:2px 8px;padding:4px 8px}
-    #band .race{grid-column:1/-1;grid-row:2;margin:0 14px;height:40px}
+    #band .race{grid-column:1/-1;grid-row:2;margin:0 14px;height:54px}
+    #band .clock{flex-direction:row;align-items:center;gap:6px}
+    #band .steps li:not(.on){display:none}
     #band .table-status{grid-column:2;grid-row:1;gap:2px}
     #band .table-status .logo,#band .table-status>.i{display:none}
     #band .table-status .ib{padding:0 6px;font-size:12px;gap:2px}
@@ -2194,7 +2196,7 @@ html:root{
     .tb-dl{top:-10px;right:4px;font-size:13px;padding:1px 6px}
     .tb-front .tag{font-size:11px;padding:2px 5px}
 
-    .tb-felt{grid-area:auto;grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:18px;overflow:visible;min-height:0}
+    .tb-felt{order:1;grid-area:auto;grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:18px;overflow:visible;min-height:0}
     .tb-fl-top{order:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
     .tb-fl-top>*{flex:none}
     .tb-fl-mkt{display:none}
@@ -2205,8 +2207,11 @@ html:root{
     .tb-tabs .tabs .ib{flex:none;min-height:36px;padding:0 7px}
     .tb-tabs .tabbody{overflow:visible}
     .tb-spot,.tb-duel{width:100%;max-height:none}
-    .tb-duel{grid-template-columns:minmax(0,1fr);justify-items:stretch}
-    .tb-duel .vs{justify-self:center;transform:rotate(90deg)}
+    .tb-duel{grid-template-columns:minmax(0,1.25fr) auto minmax(0,1fr);gap:6px;padding:6px}
+    .tb-duel .vs{width:28px;height:28px}.tb-duel .vs .i{font-size:16px}
+    .tb-duel .tb-card .pl,.tb-duel .tb-card .tgt,.tb-duel .tb-card h3{display:none}
+    .tb-duel .tb-card .hcard.big .nm{font-size:15px}.tb-duel .tb-card .hcard.big .eff{font-size:12.5px}
+    .tb-def{padding:5px;gap:4px}.tb-def .who b{font-size:12px}.dstat .dnum{font-size:38px}.dstat .dd{font-size:15px}
     .tb-actor b.disp{font-size:17px}
     .tb-actor .big .logo{font-size:28px}
     .tb-felt-auction{display:flex;flex-direction:column}

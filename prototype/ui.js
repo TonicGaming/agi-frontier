@@ -1262,6 +1262,8 @@ function chipsToLog(){
 function animateAction(x,T,k){
   const seat=seatEl(x.seat),card=$('.table-play');
   if(!seat||!card||window.__fast)return false;
+  // 手机上舞台在可滚动区里：先把出牌位滚进视野。
+  if(phoneLayout())card.scrollIntoView({block:'nearest',behavior:'instant'});
   const c=color(s.ps[x.seat].f),from=seat.getBoundingClientRect(),to=card.getBoundingClientRect();
   if(!still){
     const flight=card.cloneNode(true);flight.removeAttribute('data-act');flight.setAttribute('aria-hidden','true');flight.tabIndex=-1;
@@ -1601,7 +1603,7 @@ document.addEventListener('click',e=>{
     case 'psel':bench={mode:'prob',pid:el.dataset.pid};sel.data=[];render();break;
     case 'launch':launch();break;
     case 'shortgo':shortOK=true;launch();break;
-    case 'play':{const c=el.dataset.card;if(R.CARDS[c].pick){picker={card:c,cid:null,target:null,amt:2};pickDialog()}else{cardOut(c);act({t:'card',card:c})}break}
+    case 'play':{const c=el.dataset.card;if(R.CARDS[c].pick){picker={card:c,cid:null,target:null,amt:Math.min(2,s.ps[ME].cash)};pickDialog()}else{cardOut(c);act({t:'card',card:c})}break}
     case 'pk':if(el.dataset.cid)picker.cid=+el.dataset.cid;if(el.dataset.t)picker.target=+el.dataset.t;pickDialog();break;
     case 'pup':picker.amt++;pickDialog();break;
     case 'pdown':picker.amt=Math.max(0,picker.amt-1);pickDialog();break;
