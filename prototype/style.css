@@ -1710,3 +1710,60 @@ dialog.nointro[open]{animation:none}
 .donut{width:clamp(220px,38vh,420px)}
 .scene.deploy .shift+.row{background:none}
 .shrow .nm{min-width:4.5em}
+
+/* ======================= 第十四轮：对手动作反馈（舞台 · 指向 · 命中 · 部署顺序） ======================= */
+/* 数字滚动中：涨绿跌红 */
+.rn{font-variant-numeric:tabular-nums}
+.rn.up{color:var(--safe)}.rn.dn{color:var(--doom)}
+/* 座位「近」栏：新动作弹入；连续小动作合成 ×N */
+.recent-actions span{gap:1px}
+.recent-actions span b{font:800 11px/1 var(--display)}
+.recent-actions span.pop{animation:popIn .35s var(--ease) both;color:var(--c)}
+@keyframes popIn{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.35);opacity:1}100%{transform:none}}
+/* 舞台上的牌：出牌方标识、动作图标、牌名、费用、目标 */
+.table-play .logo{font-size:22px;border-radius:6px}
+.table-play .tgt{display:inline-flex;align-items:center;gap:2px}
+/* 命中：目标闪两下（打到我时红色）；环图扇区用描边闪 */
+.hit-flash{animation:hitFlash var(--hft,.6s) steps(1,end) both}
+:root.fast .hit-flash{--hft:.3s}
+@keyframes hitFlash{0%,50%{outline:3px solid var(--hc,#e34f59);outline-offset:2px}25%,75%,100%{outline:3px solid transparent;outline-offset:2px}}
+path.hit-flash,.arc.hit-flash{animation:pathFlash var(--hft,.6s) steps(1,end) both}
+@keyframes pathFlash{0%,50%{stroke:var(--ink);stroke-width:3px}25%,75%,100%{stroke:transparent}}
+.hit-ring{outline:3px solid #e34f59!important;outline-offset:2px}
+.table-delta{display:inline-flex;gap:6px;align-items:center;transform:translateX(-50%);box-shadow:var(--sh2);font:800 18px/1 var(--display);white-space:nowrap}
+.table-delta span{display:inline-flex;align-items:center;gap:2px}
+.table-delta .i{width:16px;height:16px}
+.table-delta.up{color:var(--safe)}
+.table-delta.dn{color:#d12638}
+.table-line{height:3px;border-radius:2px;box-shadow:0 0 0 1px var(--card)}
+/* 事件签：对手标识 + 动作图标 + 变化量；回合开始时排在舞台上方 */
+.table-hits button{gap:4px;padding:3px 8px;background:var(--card);border-color:var(--c);font:700 var(--t0)/1 var(--display)}
+.table-hits button b{display:inline-flex;gap:4px;color:#d12638}
+.table-hits button b span{display:inline-flex;align-items:center;gap:1px}
+.table-hits .i{width:14px;height:14px}
+.table-hits .more{font:800 var(--t0)/1 var(--display);color:var(--mute)}
+.table-hits.since{position:sticky;top:0;z-index:4;justify-content:center;padding:4px;margin:-4px 0 6px;background:var(--card);border-radius:12px;box-shadow:var(--sh1)}
+.table-hits.since button{animation:popIn .4s var(--ease) both}
+.table-hits.since button:nth-child(2){animation-delay:.08s}.table-hits.since button:nth-child(3){animation-delay:.16s}.table-hits.since button:nth-child(4){animation-delay:.24s}
+/* 部署：座位上的骰子 / 雪藏章、飞进环图的模型标签、弧段旁的变化量 */
+.seat-die{position:fixed;z-index:43;transform:translateY(-50%);pointer-events:none}
+.seat-die .die{width:34px;height:34px;padding:4px;border-radius:8px;box-shadow:var(--sh2)}
+.seat-die .die i{width:5px;height:5px}
+.seat-die>.i{width:30px;height:30px;padding:5px;border-radius:8px;background:var(--card);box-shadow:var(--sh2)}
+.seat-die.shelf>.i{color:var(--mute);outline:2px dashed var(--mute)}
+.mtag{position:fixed;z-index:43;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh2);font:800 var(--t1)/1 var(--display);white-space:nowrap;pointer-events:none}
+.arcd{position:fixed;z-index:41;transform:translate(-50%,-50%);padding:3px 7px;border-radius:999px;background:var(--card);box-shadow:var(--sh2);font:800 var(--t2)/1 var(--display);pointer-events:none;white-space:nowrap}
+.arcd.up{color:var(--safe)}.arcd.dn{color:var(--doom)}
+.donut .arc{animation:none;transition:stroke-dasharray var(--arc-time,800ms) cubic-bezier(.65,0,.35,1),stroke-dashoffset var(--arc-time,800ms) cubic-bezier(.65,0,.35,1)}
+.donut .arc.lose{animation:pathFlash .6s steps(1,end) both;stroke:#e34f59}
+.shift[data-act]{cursor:pointer}
+.shrow.mine-now{box-shadow:0 0 0 3px var(--turn),var(--sh2)}
+@media (prefers-reduced-motion:reduce){.donut .arc{transition:none}}
+.shrow .so:empty{display:none}
+.shrow:has(.so:empty) .nm{grid-column:span 2}
+.shrow .so .sota b{display:none}
+/* 赛道标记：位置全写在 left 里（真实位置 + 簇内偏移），居中用 translate。不再用 transform 定位，也不过渡：
+   以前 transform 既管定位又有 .6s 过渡，任何改 transform 的状态（曾经的 :active 缩放）都会让标记“飞走”。
+   标记每次重绘都是新节点，left 过渡从来不会真正播放，一并去掉。 */
+.mk{left:calc(var(--x,0%) + var(--dx,0) * var(--w));transform:none;translate:-50% 0;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
+.shrow .tag{justify-self:start}
