@@ -440,7 +440,7 @@ const tokTip=(k,id)=>{const p=s.ps[ME];
   if(k==='c'){const c=p.compute.find(c=>c.id===id);return L('ui.computeN',{n:c.v})+(c.from!=null?' ('+L('ui.rented')+')':'')+' — '+USE.compute(c.v)}
   const d=p.data.find(d=>d.id===id);return L('ui.dataN',{n:d.q})+' — '+USE.data(d.q)};
 function dock(){
-  if(view!=='game'||!s||s.phase==='end'){$('#dock').innerHTML='';return}
+  if(view!=='game'||!s||s.phase==='end'||s.phase==='settle'){$('#dock').innerHTML='';return}
   const ph=phoneLayout(),resale=s.mini&&s.mini.type==='resale',lot=s.phase==='auction'&&s.lots[s.lotIdx];
   const mine=s.phase==='ops'&&s.turn===ME&&!pending&&!beat&&!s.mini;
   if(!mine)sheet=false;
@@ -462,7 +462,7 @@ function fanHand(){
   const hand=$('.tb-dock .hand');if(!hand)return;
   const cs=[...hand.querySelectorAll('.hcard')],n=cs.length,cw=152,w=hand.clientWidth-12,ph=phoneLayout();
   hand.style.setProperty('--ov',(n>1&&!ph?Math.max(-(cw-64),Math.min(8,(w-n*cw)/(n-1))):8)+'px');
-  cs.forEach((c,i)=>{const m=i-(n-1)/2;c.style.setProperty('--r',(ph?0:m*1.6).toFixed(2)+'deg');c.style.setProperty('--dy',(ph?0:m*m*1.1).toFixed(1)+'px');c.style.setProperty('--z',i)});
+  cs.forEach((c,i)=>{const m=i-(n-1)/2;c.style.setProperty('--r',(ph?0:m*1.6).toFixed(2)+'deg');c.style.setProperty('--dy',(ph?0:m*m*.6).toFixed(1)+'px');c.style.setProperty('--z',i)});
 }
 
 // ---------- 场景 ----------
@@ -872,7 +872,7 @@ function sSettle(){
       '<span class="items">'+(x.items.map(agiChip).join('')||'<small>—</small>')+'</span>'+
       '<span class="agi">'+p.agi+'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small></span>'+
       // 收支明细：自己的默认展开。
-      '<details class="bst"'+(x.seat===ME?' open':'')+'><summary title="'+esc(L('ui.statement'))+'">'+ic('ledger')+'<span>'+L('ui.statement')+'</span><b class="'+(p.cash<p.cash0?'dn':'up')+'">'+(p.cash<p.cash0?'−':'+')+Math.abs(p.cash-p.cash0)+'</b></summary>'+
+      '<details class="bst"'+(x.seat===ME&&phoneLayout()?' open':'')+'><summary title="'+esc(L('ui.statement'))+'">'+ic('ledger')+'<span>'+L('ui.statement')+'</span><b class="'+(p.cash<p.cash0?'dn':'up')+'">'+(p.cash<p.cash0?'−':'+')+Math.abs(p.cash-p.cash0)+'</b></summary>'+
       statement(p,'<p class="chain">'+ic('share')+esc(L('ui.chain',{a:(s.shareBefore||[])[x.seat]??'–',b:x.raw,c:x.share,d:x.served}))+'</p>'+(x.capped?'<p class="lost">'+ic('chip')+esc(L('ui.lostIncome',{n:x.capped,c:x.lostCash}))+'</p>':''))+'</details></div>';
   }).join('');
   // SOTA 颁奖：本轮能力最高的已部署模型；换人时显示 旧 → 新。

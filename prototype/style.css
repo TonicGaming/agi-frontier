@@ -1910,6 +1910,9 @@ html:root{
   .tb-tabs .tabs .ib b{margin-left:2px;padding:0 5px;border-radius:999px;background:var(--doom);color:#fff;font:800 11px/1.4 var(--display)}
   .tb-tabs .tabbody{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;align-content:start}
   .tb-tabs .offer,.tb-tabs .prob{border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:8px;background:var(--card)}
+  .tb-tabs .tabbody>*{flex-shrink:0;min-height:min-content}
+  .tb-tabs .offer{overflow:visible;height:auto}
+  .fundall{display:grid;gap:4px}.fundall .fa{display:flex;align-items:center;gap:6px}.fundall .fa .logo{font-size:16px;flex:none}.fundall .fund{flex:1}
   .tb-tabs .mkt{grid-template-columns:96px minmax(0,1fr);border:0;padding:0}
   .tb-tabs .mkt .pie{width:96px;height:96px}
   .pfilter{display:flex;gap:4px}
@@ -2016,7 +2019,7 @@ html:root{
   .tb-right .hand .hcard:first-child{margin-left:0}
   .tb-right .hand .hcard:hover,.tb-right .hand .hcard:focus-visible,.tb-right .hand .hcard:focus-within{transform:translateY(-14px) rotate(0);z-index:60;box-shadow:4px 4px 0 var(--ink)}
   .tb-right .hand .hcard .whyline{display:none}
-  .tb-right .hand .hcard .meta{display:flex;gap:3px;min-width:0;overflow:hidden}
+  .tb-right .hand .hcard .meta{display:flex;flex-direction:row;flex-wrap:nowrap;gap:3px;min-width:0;overflow:hidden}
   .tb-right .hand .hcard .mchip{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;gap:2px;padding:1px 4px;border:1.5px solid hsl(var(--h) 10% 62%);border-radius:5px;font:600 10.5px/1.2 var(--body);color:var(--mute);white-space:nowrap}
   .tb-right .hand .hcard .mchip span{overflow:hidden;text-overflow:ellipsis}
   .tb-right .hand .hcard .mchip .i{font-size:10px;flex:none}
@@ -2092,6 +2095,10 @@ html:root{
   .tb-set-body .board .brow{border:2px solid var(--ink);border-left:7px solid var(--c);box-shadow:var(--tb-sh);border-radius:10px}
   .tb-set-body .board .brow.hd{border:0;box-shadow:none;background:none;color:#fff;opacity:.9}
 
+  /* 毡面左栏的模型榜：名字一行，能力 / 对齐 / 市占第二行，名字不被挤成「G…」 */
+  .tb-fl-mkt .lbrow,.tb-fl-mkt .lbrow:not(:has(.sota)){grid-template-columns:14px 16px minmax(0,1fr) auto;grid-template-areas:"rk lg nm so" ". kv kv pct";row-gap:1px}
+  .tb-fl-mkt .lbrow .rk{grid-area:rk}.tb-fl-mkt .lbrow .logo{grid-area:lg}.tb-fl-mkt .lbrow>b{grid-area:nm}.tb-fl-mkt .lbrow .sota{grid-area:so}.tb-fl-mkt .lbrow .kvs{grid-area:kv}.tb-fl-mkt .lbrow .pct{grid-area:pct}
+  .tb-right .hand{padding-bottom:6px}
   @media (max-width:1400px) and (min-width:901px){ --tb-sw:196px }
   @media (max-width:1180px) and (min-width:901px){ --tb-sw:180px }
   @media (max-height:820px) and (min-height:521px) and (min-width:901px){
@@ -2116,6 +2123,32 @@ html:root{
     .tb-fl-mid.tray .infwarn .note{display:none}
     .dstat .dnum{font-size:44px}
     .tb-felt-auction .lotcard .flavor{display:none}
+    #band{padding:2px 12px}
+    #band .race{height:40px}
+    #band .doom{grid-template-rows:auto auto;row-gap:2px;padding:2px 10px}
+    #band .doom>em{display:none}
+    #band .doom b{font-size:var(--t5)}
+    #band .doom .sk{font-size:var(--t5);grid-row:1/3}
+    .tb-dock{padding:4px 10px;gap:8px;grid-template-columns:260px minmax(0,1fr)}
+    .tb-mat .mystat{padding:4px 8px;gap:2px 8px}
+    .tb-mat .mystat .who .logo{font-size:var(--t2)}
+    .tb-mat .mystat .who b{font-size:var(--t1)}
+    .tb-mat .cashbig{padding:2px 8px}
+    .tb-mat .cashbig b{font-size:var(--t5)}
+    .tb-mat .ms b{font-size:var(--t2)}
+    .tb-mat .mcard0{padding:2px 8px}
+    .tb-right{gap:4px}
+    .tb-right .hand{padding-top:8px}
+    .tb-right .hand .hcard{gap:2px;padding:4px 7px 5px}
+    .tb-right .hand .hcard .eff{-webkit-line-clamp:2;min-height:calc(2 * 1.3em)}
+    .tb-right .hand .hcard .acts .ib{height:26px;min-height:26px}
+    .tb-right .turnbox .ib{min-height:34px}
+    .tb-libs .libs:not(.live) .tok .pt,.tb-libs .libs.live .tok .pt{width:30px}
+    .tb-libs .libs.live .tok{width:44px}
+    .tb-libs .libs:not(.live) .tok{width:38px}
+    .tb-libs .libs .tok .poker,.tb-libs .libs .tok .datac{width:28px}
+    .tb-col.n3 .tb-who .av .logo{font-size:22px}
+    .tb-col.n3 .tb-seat{gap:2px}
   }
 }
 
