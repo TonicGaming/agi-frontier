@@ -499,7 +499,7 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 .rail0 .tick{position:absolute;top:10px;width:1px;height:5px;background:var(--faint)}
 .rail0 .tick em{position:absolute;top:5px;left:0;transform:translateX(-50%);font:600 9.5px/1 var(--body);color:var(--mute)}
 .rail0 .tick:nth-last-child(2) em{display:none}
-.mk{--w:46px;position:absolute;bottom:24px;transform:translateX(calc(-50% + var(--dx,0) * var(--w)));display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left .6s var(--ease),transform .6s var(--ease);z-index:1}
+.mk{--w:54px;position:absolute;bottom:24px;transform:translateX(calc(-50% + var(--dx,0) * var(--w)));display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left .6s var(--ease),transform .6s var(--ease);z-index:1}
 .mk:after{content:'';position:absolute;left:calc(50% - var(--dx,0) * var(--w) - 1px);top:calc(100% + 2px);width:3px;height:9px;border-radius:2px;background:var(--c)}
 .mk .pin{position:relative;display:inline-flex}
 .mk .logo{font-size:15px;border-radius:50%}
@@ -1909,9 +1909,9 @@ html:root{
   .tb-tabs .tabs .ib{flex:1 1 auto;min-width:0;padding:0 5px;gap:3px;font-size:var(--t-1);border:2px solid var(--ink);box-shadow:none}
   .tb-tabs .tabs .ib[aria-selected=true]{box-shadow:2px 2px 0 var(--ink)}
   .tb-tabs .tabs .ib b{margin-left:2px;padding:0 5px;border-radius:999px;background:var(--doom);color:#fff;font:800 11px/1.4 var(--display)}
-  .tb-tabs .tabbody{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;align-content:start}
+  .tb-tabs .tabbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
   .tb-tabs .offer,.tb-tabs .prob{border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:8px;background:var(--card)}
-  .tb-tabs .tabbody>*{flex-shrink:0;min-height:min-content}
+  .tb-tabs .tabbody>*{flex:none}
   .tb-tabs .offer{overflow:visible;height:auto}
   .fundall{display:grid;gap:4px}.fundall .fa{display:flex;align-items:center;gap:6px}.fundall .fa .logo{font-size:16px;flex:none}.fundall .fund{flex:1}
   .tb-tabs .mkt{grid-template-columns:96px minmax(0,1fr);border:0;padding:0}
@@ -2126,6 +2126,8 @@ html:root{
     .tb-felt-auction .lotcard .flavor{display:none}
     #band{padding:2px 12px}
     #band .race{height:40px}
+    #band .mk{bottom:20px}
+    #band .msota{top:-1px;right:-12px}
     #band .doom{grid-template-rows:auto auto;row-gap:2px;padding:2px 10px}
     #band .doom>em{display:none}
     #band .doom b{font-size:var(--t5)}
@@ -2265,6 +2267,11 @@ html:root{
     .tb-sheet .lib{border:2px solid var(--ink);border-radius:8px;box-shadow:2px 2px 0 var(--ink);padding:4px 6px}
     .tb-sheet .lib .tokens{flex-wrap:nowrap;overflow-x:auto}
     .tb-sheet .bench{box-shadow:none;border:2px solid var(--ink);border-radius:8px;overflow:visible}
+    .tb-dock.opp .hand,.tb-dock.opp .tb-sheetbar{display:none}
+    .tb-fl-set .d20>[data-act=next],.tb-fl-set .d20>[data-act=roll]{position:fixed;bottom:12px;left:50%;translate:-50% 0;z-index:20;min-width:150px}
+    .tb-felt-settle{padding-bottom:72px}
+    .tb-felt-auction .bids{position:fixed;left:6px;right:6px;bottom:calc(var(--tbdock,150px) + 4px);z-index:20;padding:6px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:2px 2px 0 var(--ink)}
+    .tb-felt-auction{padding-bottom:110px}
     .tb-sheet .bench>.launch{position:sticky;bottom:-10px;margin:0 -12px -12px}
     .tb-sheet .libs.live .tok{width:52px}
     .tb-sheet .lib .infer{display:none}
@@ -2278,3 +2285,4 @@ html:root{
 @media (prefers-reduced-motion:reduce){
   html:root .tb-last.fresh,html:root .tb-chips .ch,html:root .tb-think i,html:root .tb-actor.intro,html:root .tb-ap .pip.think{animation:none}
 }
+.tb-react{position:fixed;z-index:60;display:grid;place-items:center;width:38px;height:38px;border-radius:50% 50% 50% 8px;background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font:normal 22px/1 system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif;pointer-events:none;transform-origin:0 100%}

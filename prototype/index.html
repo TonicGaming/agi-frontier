@@ -505,7 +505,7 @@ body{grid-template-rows:auto minmax(0,1fr) auto}
 .rail0 .tick{position:absolute;top:10px;width:1px;height:5px;background:var(--faint)}
 .rail0 .tick em{position:absolute;top:5px;left:0;transform:translateX(-50%);font:600 9.5px/1 var(--body);color:var(--mute)}
 .rail0 .tick:nth-last-child(2) em{display:none}
-.mk{--w:46px;position:absolute;bottom:24px;transform:translateX(calc(-50% + var(--dx,0) * var(--w)));display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left .6s var(--ease),transform .6s var(--ease);z-index:1}
+.mk{--w:54px;position:absolute;bottom:24px;transform:translateX(calc(-50% + var(--dx,0) * var(--w)));display:flex;align-items:center;gap:3px;padding:1px 6px 1px 1px;border-radius:999px;background:var(--card);box-shadow:0 0 0 2px var(--c),var(--sh1);transition:left .6s var(--ease),transform .6s var(--ease);z-index:1}
 .mk:after{content:'';position:absolute;left:calc(50% - var(--dx,0) * var(--w) - 1px);top:calc(100% + 2px);width:3px;height:9px;border-radius:2px;background:var(--c)}
 .mk .pin{position:relative;display:inline-flex}
 .mk .logo{font-size:15px;border-radius:50%}
@@ -1915,9 +1915,9 @@ html:root{
   .tb-tabs .tabs .ib{flex:1 1 auto;min-width:0;padding:0 5px;gap:3px;font-size:var(--t-1);border:2px solid var(--ink);box-shadow:none}
   .tb-tabs .tabs .ib[aria-selected=true]{box-shadow:2px 2px 0 var(--ink)}
   .tb-tabs .tabs .ib b{margin-left:2px;padding:0 5px;border-radius:999px;background:var(--doom);color:#fff;font:800 11px/1.4 var(--display)}
-  .tb-tabs .tabbody{flex:1;min-height:0;overflow:auto;display:grid;gap:6px;align-content:start}
+  .tb-tabs .tabbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
   .tb-tabs .offer,.tb-tabs .prob{border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);border-radius:8px;background:var(--card)}
-  .tb-tabs .tabbody>*{flex-shrink:0;min-height:min-content}
+  .tb-tabs .tabbody>*{flex:none}
   .tb-tabs .offer{overflow:visible;height:auto}
   .fundall{display:grid;gap:4px}.fundall .fa{display:flex;align-items:center;gap:6px}.fundall .fa .logo{font-size:16px;flex:none}.fundall .fund{flex:1}
   .tb-tabs .mkt{grid-template-columns:96px minmax(0,1fr);border:0;padding:0}
@@ -2132,6 +2132,8 @@ html:root{
     .tb-felt-auction .lotcard .flavor{display:none}
     #band{padding:2px 12px}
     #band .race{height:40px}
+    #band .mk{bottom:20px}
+    #band .msota{top:-1px;right:-12px}
     #band .doom{grid-template-rows:auto auto;row-gap:2px;padding:2px 10px}
     #band .doom>em{display:none}
     #band .doom b{font-size:var(--t5)}
@@ -2271,6 +2273,11 @@ html:root{
     .tb-sheet .lib{border:2px solid var(--ink);border-radius:8px;box-shadow:2px 2px 0 var(--ink);padding:4px 6px}
     .tb-sheet .lib .tokens{flex-wrap:nowrap;overflow-x:auto}
     .tb-sheet .bench{box-shadow:none;border:2px solid var(--ink);border-radius:8px;overflow:visible}
+    .tb-dock.opp .hand,.tb-dock.opp .tb-sheetbar{display:none}
+    .tb-fl-set .d20>[data-act=next],.tb-fl-set .d20>[data-act=roll]{position:fixed;bottom:12px;left:50%;translate:-50% 0;z-index:20;min-width:150px}
+    .tb-felt-settle{padding-bottom:72px}
+    .tb-felt-auction .bids{position:fixed;left:6px;right:6px;bottom:calc(var(--tbdock,150px) + 4px);z-index:20;padding:6px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:2px 2px 0 var(--ink)}
+    .tb-felt-auction{padding-bottom:110px}
     .tb-sheet .bench>.launch{position:sticky;bottom:-10px;margin:0 -12px -12px}
     .tb-sheet .libs.live .tok{width:52px}
     .tb-sheet .lib .infer{display:none}
@@ -2284,6 +2291,7 @@ html:root{
 @media (prefers-reduced-motion:reduce){
   html:root .tb-last.fresh,html:root .tb-chips .ch,html:root .tb-think i,html:root .tb-actor.intro,html:root .tb-ap .pip.think{animation:none}
 }
+.tb-react{position:fixed;z-index:60;display:grid;place-items:center;width:38px;height:38px;border-radius:50% 50% 50% 8px;background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font:normal 22px/1 system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif;pointer-events:none;transform-origin:0 100%}
 </style>
 </head>
 <body>
@@ -3762,6 +3770,7 @@ const flag=n=>'<svg class="flag" viewBox="0 0 20 20" role="img" aria-label="'+es
 const touch=matchMedia('(hover: none)').matches,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let sellArm=null,sellT=0,dieShown=-1,dieT=0,rollFocus=-1;
+let tabSide=null;
 let s=null,view='setup',pick={firm:1,opp:3},sel={team:[],compute:[],data:[]},bench={mode:'train',pid:null},tab=innerWidth<=700?'market':'contracts',pending=null,timer=null,speed=(()=>{try{return +localStorage.getItem('frontier-speed')||1}catch{return 1}})();
 // beat：对手刚做完的一步，在桌面中央停一拍（k = s.plays 下标）；lotShow：刚成交 / 流拍的拍品；aucSeen / depSeen：哪一轮的阶段小结已看过；dsel：弃牌选择。
 let passKind={round:0,kinds:[]},beat=null,beatT=0,lotShow=null,aucSeen=0,depSeen=0,dsel=[];
@@ -3844,9 +3853,9 @@ function track(){
   // 簇靠近左端（距离 < 簇宽）向右展开，靠近右端向左展开，中间则居中展开。
   // 归簇阈值按像素算：两枚标记中心距小于一枚标记宽（约 52px）就归簇，窄屏和宽屏一样不重叠。
   const tw=($('.race')||{}).clientWidth||600,th=52*g/tw;
-  const order=s.ps.map((_,i)=>i).sort((a,b)=>s.ps[a].agi-s.ps[b].agi),groups=[],dx={};
-  for(const i of order){const g=groups[groups.length-1];if(g&&s.ps[i].agi-s.ps[g[g.length-1]].agi<th)g.push(i);else groups.push([i])}
-  for(const g of groups){const pos=s.ps[g[0]].agi*100/R.C.goal,k=g.length,base=pos<k*th/2?0:pos>100-k*th/2?-(k-1):-(k-1)/2;g.forEach((i,j)=>{dx[i]=base+j})}
+  const v=i=>Math.min(g,s.ps[i].agi),order=s.ps.map((_,i)=>i).sort((a,b)=>v(a)-v(b)),groups=[],dx={};
+  for(const i of order){const gr=groups[groups.length-1];if(gr&&v(i)-v(gr[gr.length-1])<th)gr.push(i);else groups.push([i])}
+  for(const g of groups){const pos=v(g[0])*100/R.C.goal,k=g.length,base=pos<k*th/2?0:pos>100-k*th/2?-(k-1):-(k-1)/2;g.forEach((i,j)=>{dx[i]=base+j})}
   const ticks=[0,20,40,60,80,100].map(v=>'<i class="tick" style="left:'+v*100/g+'%"><em>'+v+'</em></i>').join('');
   const mk=s.ps.map((p,i)=>'<button class="mk'+(i===ME?' me':'')+(acting===i?' turn':'')+(rk[i]===1&&p.agi>0?' lead':'')+'" style="--c:'+color(p.f)+';--x:'+Math.min(100,p.agi*100/g)+'%;--dx:'+dx[i]+'" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i)+' · AGI '+p.agi+' · #'+rk[i])+'" aria-label="'+esc(nm(i)+' · AGI '+p.agi)+'">'+
     '<span class="pin">'+logo(p.f)+flag(natOf(p.f))+'</span><b>'+p.agi+'</b>'+(so===i?'<i class="msota" title="'+esc(L('tip.sota'))+'">'+ic('sota')+'</i>':'')+(p.jobs.length?'<i class="jdot" aria-hidden="true"></i>':'')+'</button>').join('');
@@ -3957,11 +3966,13 @@ function playsPanel(){
     '<div class="tb-plays" aria-live="polite">'+(list.map(row).join('')||'<small class="none">—</small>')+'</div>';
 }
 function tabsPanel(withMarket){
-  const p=s.ps[ME],me=hitsOnMe().length;
+  const p=s.ps[ME],me=hitsOnMe().length,side=s.turn===ME;
+  // 轮次交接时换默认页签：对手回合看「记录」，自己回合看市场。
+  if(side!==tabSide){tabSide=side;tab=side?(innerWidth<=700?'market':'contracts'):'plays'}
   const list=(withMarket?[['market','pie']]:[]).concat([['contracts','sign'],['problems','atom'],['funding','coin'],['plays','cards']]);
   if(!list.some(x=>x[0]===tab))tab=withMarket?'market':'plays';
-  const held=p.contracts.filter(c=>c.src==='offer'),taken=s.offers.filter(k=>!k).length;
-  const body=tab==='contracts'?held.map(k=>offerCard(k,-1-p.contracts.indexOf(k),true)).join('')+s.offers.map((k,i)=>k?offerCard(k,i,false):'').join('')+(taken?'<p class="lbl">'+ic('x')+taken+'</p>':''):
+  const held=p.contracts.filter(c=>c.src==='offer');
+  const body=tab==='contracts'?held.map(k=>offerCard(k,-1-p.contracts.indexOf(k),true)).join('')+s.offers.map((k,i)=>k?offerCard(k,i,false):'').join(''):
     tab==='funding'?fundingPanel(p):tab==='problems'?probList():tab==='market'?board():playsPanel();
   return '<aside class="panel tb-tabs"><div class="tabs" role="tablist">'+list.map(([k,i])=>btn(i,L(k==='plays'?'tab.plays':'tab.'+k),'tab',{cls:'sm tab'+(k==='plays'&&me?' hot':''),num:k==='plays'&&me?me:null,tip:L(k==='plays'?'ui.plays':'tab.'+k),attrs:'data-t="'+k+'" role="tab" aria-selected="'+(tab===k)+'"'})).join('')+'</div><div class="tabbody">'+body+'</div></aside>';
 }
@@ -4042,7 +4053,7 @@ function bandIn(){
     '<span class="sk">'+ic('skull')+'</span><em>'+L('ui.doom')+'</em><b>'+fr.faces+'<small>/20</small></b>'+faces(fr,s._d20!=null?s._d20:s.phase==='settle'&&dieShown===s.round&&s.report?s.report.d20:0)+'</div>';
   $('#band').innerHTML='<div class="clock"><b class="rlabel">'+L('ui.round',{n:s.round})+'</b>'+steps+'</div>'+track()+doom+gearBtn()+(view==='replay'?opps():'')+(view==='game'&&s.phase!=='end'?turnStatus():'');
 }
-const gearBtn=()=>btn('gear','','settings',{tip:L('ui.settings'),cls:'gear'});
+const gearBtn=()=>btn('gear',L('ui.settings'),'settings',{cls:'gear'});
 
 // ---------- 底部左：我的状态 ----------
 function obligations(p){
@@ -4164,7 +4175,7 @@ function dock(){
       '<div class="tb-sheetbar">'+btn('rocket',L('ui.train'),'sheet',{cls:'sm',attrs:'data-m="train" data-v="1"',off:!mine,why:[{k:'turn'}]})+btn('atom',L('ui.attack'),'sheet',{cls:'sm',attrs:'data-m="prob" data-v="1"',off:!mine,why:[{k:'turn'}]})+'</div>'+handRow();
     else right+=handRow();
   }
-  $('#dock').innerHTML='<div class="tb-dock'+(ph?' ph':'')+'" data-phase="'+s.phase+'"><div class="tb-mat">'+me()+'</div><div class="tb-right">'+right+'</div></div>';
+  $('#dock').innerHTML='<div class="tb-dock'+(ph?' ph':'')+(s.phase==='ops'&&s.turn!==ME?' opp':'')+'" data-phase="'+s.phase+'"><div class="tb-mat">'+me()+'</div><div class="tb-right">'+right+'</div></div>';
   // 手牌横向滚动位置跨重绘保留（打出一张后不跳回开头）。
   const hn=document.querySelector('#dock .hand');if(hn&&hx)hn.scrollLeft=hx;
 }
@@ -4368,7 +4379,7 @@ function sBench(){
     // 一行规则 + 瓶颈：数据定上限，研究和算力定潜力；按 D6 = 4 时卡住增幅的那一项标出来。
     // 数据一条链：原始星级 → 有效星级 → 上限 2q → 公司 / 组合加成 → 显示的增幅区间。
     rule=has&&sel.data.length?contrib(x):
-      '<div class="gainrule lim-data">'+ic('db')+'<span>'+L('ui.noDataGain')+'</span></div>';
+      '<div class="gainrule lim-data" role="img" title="'+esc(L('ui.noDataGain'))+'" aria-label="'+esc(L('ui.noDataGain'))+'">'+ic('db')+ic('x')+'</div>';
     fore=metric('clock',L('ui.rounds'),has?x.rounds:'–','',L('ui.rounds'))+metric('bolt',L('ui.cap'),has?'+'+x.gains[0]+'–'+x.gains[5]:'–','cap',L('tip.capGain'))+dist+
       metric('shield',L('ui.safe'),has?'+'+x.align:'–','sf',L('tip.safeGain'))+fee;
     lw=s.mini||pending?[{k:'turn'}]:R.blockers(s,ME,{t:'train',team:sel.team,compute:sel.compute,data:sel.data});
@@ -4377,11 +4388,11 @@ function sBench(){
   const after=prob?Math.max(0,R.capacity(p)-x.C):x.capAfter,short=p.share>after*R.C.serve;
   const warn='<div class="infwarn '+(short?'bad':'')+'" title="'+esc(L('tip.inferAfter',{a:R.capacity(p),b:after,l:after*R.C.serve,s:p.share}))+'">'+ic(short?'skull':'chip')+
     '<span>'+L('ui.inferLine')+' <b>'+R.capacity(p)+' → '+after+'</b></span><span>'+L('ui.serves')+' <b>'+after*R.C.serve+'%</b></span><span>'+L('ui.shareNow')+' <b>'+p.share+'%</b></span>'+
-    (short?'<strong>'+L('ui.lose',{n:p.share-after*R.C.serve})+'</strong>':'')+'<span class="note">'+L('ui.noServe')+'</span>'+billLine(p,after)+'</div>';
+    (short?'<strong>'+L('ui.lose',{n:p.share-after*R.C.serve})+'</strong>':'')+billLine(p,after)+'</div>';
   const combos=prob?'':'<div class="combos">'+[['ER','eng','res','cap'],['RS','res','safe','safe'],['ES','eng','safe','time']].map(([id,a,b,e])=>'<span class="combo '+(x.combos.includes(id)?'on':'off')+'" title="'+esc(L('tip.combo'))+'">'+L('stat.'+a+'1')+'+'+L('stat.'+b+'1')+'<b>'+L('combo.'+id)+'</b></span>').join('')+'</div>';
   const go=prob?btn('atom',L('ui.attackGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw}):btn('play',L('ui.trainGo'),'launch',{cls:'go',off:!(myTurn&&x.valid),why:lw});
   return '<section class="panel bench" id="line">'+modes+(prob?attempts():'')+(prob?'<h4 class="sub">'+ic('plus')+L('ui.newAttempt')+(pb?' · '+esc(pname(pb.id)):'')+'</h4>':'')+slots+'<div class="fore">'+fore+'</div>'+(prob?'':rule)+warn+
-    '<div class="launch">'+combos+'<span class="lbtn">'+btn('x','','clear',{tip:L('ui.clear'),cls:'sm',off:!(sel.team.length+sel.compute.length+sel.data.length),why:[L('why.emptyBench')]})+whyTags(lw)+go+'</span></div></section>';
+    '<div class="launch">'+combos+'<span class="lbtn">'+btn('x',L('ui.clear'),'clear',{cls:'sm',off:!(sel.team.length+sel.compute.length+sel.data.length),why:[L('why.emptyBench')]})+whyTags(lw)+go+'</span></div></section>';
 }
 // 本轮经常性收入预估。
 function billLine(p,cap){
@@ -4432,7 +4443,7 @@ function trainRun(j){
     '<div class="kvs">'+kv('chip',L('lib.compute'),csum,'cap')+kv('db',L('lib.data'),j.plan.qs.map(q=>q+'★').join(' ')+' → '+j.plan.q+'★')+'</div>'+
     '<div class="tprog"><span class="jbar"><i style="width:'+Math.round(done*100/j.plan.rounds)+'%"></i></span>'+kv('clock',L('ui.left'),L('ui.nRounds',{n:j.left}))+'</div>'+
     '<div class="kvs">'+kv('bolt',L('ui.predCap'),bc+' → '+(bc+j.plan.gains[0])+(j.plan.gains[5]>j.plan.gains[0]?'–'+(bc+j.plan.gains[5]):''),'cap',L('tip.capGain'))+kv('shield',L('ui.predSafe'),bs+' → '+(bs+j.plan.align+j.red),'sf',L('tip.safeGain'))+'</div>'+
-    contrib(j.plan)+'<p class="when">'+ic('rocket')+L('ui.doneAt',{r:s.round+j.left-1})+'</p>'+
+    contrib(j.plan)+'<p class="when" title="'+esc(L('ui.doneAt',{r:s.round+j.left-1}))+'">'+ic('rocket')+'<b>'+(s.round+j.left-1)+'</b></p>'+
     '<div class="row">'+btn('x',L('act.quit'),'quit',{cls:'sm',off:w.length>0,why:w})+'</div></div>';
 }
 // 攻关中的各道题：题目、团队、算力、进度 / 工作量、预计轮数、同题对手进度、放弃。
@@ -4566,7 +4577,7 @@ function sDeploy(after){
   // 市占：重分配前 → 后两张饼图（与常驻市场块同一个组件）。
   const empty=!reveals&&!solves?'<div class="rv hidden">'+ic('archive')+'<h3>—</h3></div>':'';
   return table(after?'share':'deploy','<div class="tb-fl-dep"><div class="reveals'+(ev.length>4?' many':'')+'">'+reveals+solves+empty+'</div>'+
-    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(after?shareShift(before,to)+'<div class="row">'+btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'})+'</div>':market())+'</div></div>');
+    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(after?shareShift(before,to)+(!shareSeq||shareSeq.done?'<div class="row">'+btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'})+'</div>':''):market())+'</div></div>');
 }
 
 let sTab='dice';
@@ -4911,6 +4922,16 @@ function line(a,b,c,dur){
   later(()=>el.remove(),dur+D(250));
 }
 // 命中：目标闪两下，变化量从目标上浮起；打到我时面板抖动（减弱动效时换成红框）并响一声低音。
+// 电脑的反应：被打的一家冒火，打中我的那家得意。只是座位角上的一个表情气泡，不带文字。
+function react(seat,faces){
+  if(!seat)return;
+  const b=seat.getBoundingClientRect(),m=fxAdd(document.createElement('i'));
+  m.className='tb-react';m.setAttribute('aria-hidden','true');m.textContent=faces[Math.floor(Math.random()*faces.length)];
+  const band=($('#band')||{getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom;
+  Object.assign(m.style,{left:Math.min(innerWidth-44,b.right-18)+'px',top:Math.max(band+4,b.top-10)+'px'});
+  if(!still&&!matchMedia('(prefers-reduced-motion: reduce)').matches)m.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.15},{transform:'scale(1)',opacity:1,offset:.8},{transform:'scale(1)',opacity:0}],{duration:D(1800),easing:'ease-out',fill:'forwards'});
+  later(()=>m.remove(),D(1800));
+}
 function hitAt(el,fx,onMe,c){
   if(!el)return;
   const calm=still||matchMedia('(prefers-reduced-motion: reduce)').matches,cls=calm?'hit-ring':'hit-flash';
@@ -4923,6 +4944,9 @@ function hitAt(el,fx,onMe,c){
     if(!still)m.animate([{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-30px)',opacity:.2}],{duration:D(onMe?800:600),easing:'ease-out',fill:'forwards'});
     later(()=>m.remove(),D(onMe?800:600));
   }
+  const seatEl=el.closest&&el.closest('.tb-seat');
+  if(seatEl&&!onMe&&fx.some(f=>f.to<f.from))react(seatEl,['😠','💢','😤']);
+  if(onMe&&beat&&beat.seat!==ME)react(document.querySelector('.tb-seat[data-seat="'+beat.seat+'"]'),['😏','😎']);
   if(onMe){
     thud();
     const panel=homeOf(ME);
@@ -5111,7 +5135,7 @@ function shareRun(){
       later(()=>addHit(hit),D(800))}
     else releaseRolls(['me.share']);
   },t);t+=D(hit?900:600);
-  step(()=>{shareSeq.done=true},t);
+  step(()=>{shareSeq.done=true;render()},t);
 }
 // 榜单重排：行按新市占滑到新名次（FLIP）。
 function rankRows(anim){
@@ -5263,7 +5287,7 @@ function pickDialog(){
   }else{
     // 所有对手都列出；没有可投毒数据的置灰并写明原因（不再悄悄省略）。
     body='<div class="picks">'+s.ps.map((q,i)=>i===ME?'':q.data.length?'<button class="pk" data-act="pk" data-t="'+i+'" aria-pressed="'+(picker.target===i)+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><b class="star">'+Math.max(...q.data.map(d=>d.q))+'★</b></button>':
-      '<button class="pk off" aria-disabled="true" data-why="'+esc(L('why.noIdleData'))+'" title="'+esc(nm(i)+' — '+L('why.noIdleData'))+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><small>'+esc(L('why.noIdleData'))+'</small></button>').join('')+'</div>';
+      '<button class="pk off" aria-disabled="true" data-why="'+esc(L('why.noIdleData'))+'" title="'+esc(nm(i)+' — '+L('why.noIdleData'))+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span></button>').join('')+'</div>';
     acts=btn('skull',L('card.poison.name'),'pkgo',{cls:'sm go',off:picker.target==null,why:[L('why.pick')]});
   }
   dialog(esc(L('card.'+c+'.name')),'<span class="price">'+ic('coin')+R.CARDS[c].cost+'</span>','<p class="usage">'+esc(L('card.'+c+'.effect'))+'</p>'+body,acts,{kind:'pick'});
@@ -5348,7 +5372,7 @@ document.addEventListener('click',e=>{
       '<p class="kvs">'+kv('chip',L('ui.infer'),R.capacity(p),'cap')+kv('share',L('ui.serves'),R.serveCap(p)+'%')+kv('share',L('ui.share'),p.share+'%',x.lost?'bad':'')+'</p>'+(x.lost?'<p class="lost">'+esc(L('ui.lostIncome',{n:x.lost,c:x.lostCash}))+'</p>':'')+
       '<p class="net">'+ic('coin')+'<em>'+L('ui.income')+'</em><b class="up">+'+x.total+'</b></p>'+(s.phase!=='settle'&&Object.keys(p.flow).length?'<h4>'+L('ui.statement')+'</h4>'+statement(p):''),'');break}
     case 'skip':skipAll();break;
-    case 'shift-finish':if(shareSeq&&!shareSeq.done)shareFinish(false);break;
+    case 'shift-finish':if(shareSeq&&!shareSeq.done){shareFinish(false);render()}break;
     case 'tablehit':{
       const it=hits.concat(reviewHits).find(h=>String(h.k)===el.dataset.hk);
       if(it)highlightHit(it.fx[0]);
