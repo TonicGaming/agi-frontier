@@ -1830,6 +1830,10 @@ html:root{
   .tb-jobs .pips,.tb-jobs .pb{display:inline-flex;align-items:center;gap:3px;font:800 13px/1 var(--display)}
   .tb-jobs .pips i{width:8px;height:8px}
   .tb-jobs .pb .jbar{width:42px}
+  .tb-jobs .ko{display:inline-flex;align-items:center;gap:3px;font:800 13px/1 var(--display)}
+  .tb-jobs .ko .jbar{width:34px}
+  .tb-jobs .ko b{display:inline-flex;align-items:center;gap:1px}.tb-jobs .ko b .i{font-size:11px}
+  .tb-jobs .ko.due b{color:var(--doom)}
 
   /* 融资进度：五级，指示物停在已到的那一级 */
   .fund{display:flex;gap:2px;margin:0;padding:0;list-style:none;min-width:0}

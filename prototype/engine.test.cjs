@@ -271,45 +271,130 @@ test('融资脱离牌库，逐级按能力解锁，同轮融资有竞争且每�
   assert.equal(R.raiseCash(s,p),6);
 });
 
-function clientOrder(id, options={}){
-  return {id,client:0,src:'offer',req:{k:'supply',cap:4,safe:3,compute:1,data:2,talent:1},
-    pay:3,rew:{k:'agi',n:1},term:2,pen:{k:'cash',n:6},adv:3,excl:false,...options};
-}
-
-test('合同锁定算力和人才、消耗数据，按轮付费并在完成时兑现', ()=>{
+function orderFixture(rew={k:'agi',n:4},work=14,term=2){
   const s=toOps(R.create([1,0],5,{humans:[0,1]})),seat=s.turn,p=s.ps[seat];
   p.compute=[card(401,2),card(402,6)];p.data=[{id:403,q:2}];p.talents=[-1,0];
-  s.offers[0]=clientOrder('order',{excl:true});
-  assert.ok(R.blockers(s,seat,{t:'contract',i:0}).some(x=>x.k==='supply'));
-  p.model={id:1,cap:5,safe:3};const cash=p.cash;
-  R.apply(s,{t:'contract',i:0});
-  assert.equal(p.cash,cash+3);assert.equal(p.data.length,0);
+  p.model={id:1,cap:5,safe:5};p.cloud=0;
+  s.offers[0]={id:'order',client:'printers',src:'offer',work,term,minCompute:2,minCap:4,rew,pen:{k:'cash',n:6}};
+  return {s,seat,p,a:{t:'contract',i:0,team:[0],compute:[401]}};
+}
+
+test('工单最低配置、算力和人才互斥、签约轮进度及在截止轮完工', ()=>{
+  const {s,seat,p,a}=orderFixture();
+  const cash=p.cash,ap=p.ap,old=structuredClone(s);
+  assert.deepEqual(R.contractBreakdown(s,seat,a),{
+    compute:1,engineering:5,model:1,rate:7,work:14,done:0,rounds:2,deadline:s.round+1,
+    computePoints:2,minCompute:2,minCap:4,teamMet:true,computeMet:true,modelMet:true,minimumsMet:true
+  });
+  assert.deepEqual(s,old);
+  assert.throws(()=>R.apply(s,{...a,team:[]}),/cannot sign/);
+  assert.throws(()=>R.apply(s,{...a,team:[0,0]}),/cannot sign/);
+  assert.throws(()=>R.apply(s,{...a,compute:[401,401]}),/cannot sign/);
+  p.compute[0].from=1;assert.throws(()=>R.apply(s,a),/cannot sign/);delete p.compute[0].from;
+  p.model.cap=3;assert.throws(()=>R.apply(s,a),/cannot sign/);p.model.cap=5;
+  assert.throws(()=>R.apply(s,{...a,compute:[]}),/cannot sign/);
+  R.apply(s,a);
+  assert.equal(p.cash,cash);assert.equal(p.ap,ap-1);assert.equal(s.offers[0],null);
+  assert.deepEqual(p.data,[{id:403,q:2}]);
   assert.deepEqual(R.freeCompute(p).map(c=>c.id),[402]);assert.deepEqual(R.freeTalents(p),[-1]);
-  assert.equal(R.incomeLines(s,p).lines.contract,3);
-  s.offers[1]=clientOrder('other');s.turn=seat;
-  assert.ok(R.blockers(s,seat,{t:'contract',i:1}).some(x=>x.k==='excl'));
+  assert.ok(!R.plan(s,seat,[0],[401],[403]).valid);
+  assert.deepEqual(R.leaseable(p).map(c=>c.id),[402]);
+  assert.equal(R.capacity(p),6);
   lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
-  assert.equal(p.contracts.length,1);assert.equal(s.report.rows[seat].lines.contract,3);
-  s.round++;lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
-  assert.equal(p.contracts.length,0);assert.equal(s.report.rows[seat].lines.contract,3);
-  assert.equal(s.report.rows[seat].items.find(x=>x.src==='contract').n,1);
+  assert.equal(p.contracts[0].done,7);assert.equal(s.report.rows[seat].lines.contract,undefined);
+  R.apply(s,{t:'roll'});R.apply(s,{t:'next'});
+  assert.equal(R.contractBreakdown(s,seat,{id:'order'}).done,7);
+  lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+  assert.equal(p.contracts.length,0);assert.equal(s.report.rows[seat].items.find(x=>x.src==='contract').n,4);
+  assert.equal(s.report.rows[seat].contracts[0].ok,true);
+  assert.equal(R.capacity(p),6);assert.deepEqual(R.freeTalents(p),[-1,0]);
+  R.apply(s,{t:'roll'});R.apply(s,{t:'next'});
+  assert.equal(p.spent.length,0);assert.equal(R.freeCompute(p).length,2);
 });
 
-test('模型失格或资源被撤时立即违约，且最多持有两份合同', ()=>{
-  for(const pull of ['model','compute','talent']){
-    const s=toOps(R.create([1,0],5,{humans:[0,1]})),seat=s.turn,p=s.ps[seat];
-    p.model={id:1,cap:5,safe:3};p.compute=[card(401,2),card(402,2)];p.talents=[-1,0,1];
-    p.contracts=[{...clientOrder('order'),compute:[401],team:[0],due:s.round+2},
-      {...clientOrder('other'),compute:[402],team:[1],due:s.round+2}];
-    assert.ok(R.blockers(s,seat,{t:'contract',i:0}).some(x=>x.k==='holdMax'));
-    if(pull==='model')p.model.safe=2;
-    if(pull==='compute')p.compute.shift();
-    if(pull==='talent')p.talents.splice(1,1);
-    lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
-    assert.ok(p.flow.penalty<=-6);
-    assert.ok(s.report.rows[seat].contracts.some(x=>x.id==='order'&&!x.ok));
-    assert.ok(!p.contracts.some(x=>x.id==='order'));
-  }
+for(const [k,n] of [['cash',7],['data',4],['compute',5]]){
+  test('工单完成奖励 · '+k, ()=>{
+    const {s,seat,p,a}=orderFixture({k,n},7);
+    if(k==='data')p.data=[2,2,2,2].map((q,i)=>({id:450+i,q}));
+    if(k==='compute')p.compute.push(...[410,411,412].map(id=>card(id,1)));
+    R.apply(s,a);lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+    assert.equal(p.contracts.length,0);
+    const row=s.report.rows[seat];
+    assert.deepEqual(row.contracts[0].rew,{k,n});assert.ok(row.contracts[0].ok);
+    if(k==='cash'){assert.equal(p.flow.contract,n);assert.equal(row.lines.contract,n)}
+    else{
+      assert.equal(p[k].at(-1)[k==='data'?'q':'v'],n);
+      assert.equal(s.pend[0].kind,k,'奖励进入库存上限流程');
+      const id=p[k].at(-1).id;
+      R.apply(s,{t:'discard',kind:k,ids:[id]});
+      assert.equal(s.pend.length,0);assert.equal(s.turn,s.report.roller);
+    }
+  });
+}
+
+test('工单每轮读取在线模型，到期违约，罚款不透支', ()=>{
+  const {s,seat,p,a}=orderFixture({k:'cash',n:7},15);
+  s.offers[0].pen.n=99;
+  R.apply(s,a);lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+  assert.equal(p.contracts[0].done,7);
+  R.apply(s,{t:'roll'});R.apply(s,{t:'next'});
+  p.model.cap=3;p.cash=0;
+  assert.equal(R.contractBreakdown(s,seat,{id:'order'}).modelMet,false);
+  lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+  assert.equal(p.contracts.length,0);assert.equal(p.cash,0);
+  assert.equal(p.flow.penalty,-s.report.rows[seat].income);
+  assert.equal(s.report.rows[seat].contracts[0].ok,false);
+});
+
+test('两份工单上限，主动放弃立即占行动并扣款，结算保留违约记录', ()=>{
+  const {s,seat,p,a}=orderFixture();
+  const second={...s.offers[0],id:'second',minCap:0};
+  s.offers[1]=second;s.offers[2]={...second,id:'third'};
+  R.apply(s,a);s.turn=seat;
+  R.apply(s,{t:'contract',i:1,team:[-1],compute:[402]});s.turn=seat;
+  assert.ok(R.blockers(s,seat,{...a,i:2}).some(x=>x.k==='holdMax'));
+  const cash=p.cash,ap=p.ap;
+  R.apply(s,{t:'abandonContract',id:'order'});
+  assert.equal(p.ap,ap-1);assert.equal(p.cash,cash-6);
+  assert.deepEqual(R.freeTalents(p),[0]);assert.deepEqual(R.freeCompute(p).map(c=>c.id),[401]);assert.equal(R.capacity(p),0);
+  lastDeploy(s,seat);R.apply(s,{t:'deploy',pick:null});
+  assert.equal(s.report.rows[seat].contracts.find(x=>x.id==='order').ok,false);
+});
+
+test('发布会只在本轮即将完工时可打，冲刺后可立即使用', ()=>{
+  const s=toOps(R.create([1,0],5,{humans:[0,1]})),seat=s.turn,p=s.ps[seat];
+  p.ap=4;p.cash=20;p.model={id:4,f:p.f,v:1,cap:1,safe:1};p.hand=['crunch','market'];
+  assert.equal(R.canPlay(s,seat,'market'),false);
+  p.compute=[card(430,6)];p.data=[{id:431,q:2}];p.talents=[-1,0];
+  R.apply(s,{t:'train',team:[0],compute:[430],data:[431]});s.turn=seat;
+  assert.equal(p.jobs[0].left,2);assert.equal(R.canPlay(s,seat,'market'),false);
+  R.apply(s,{t:'card',card:'crunch'});s.turn=seat;p.model=null;
+  assert.equal(R.canPlay(s,seat,'market'),true);
+  R.apply(s,{t:'card',card:'market'});s.turn=seat;
+  assert.equal(p.promo,4);
+  assert.throws(()=>R.apply(s,{t:'quit'}),/cannot quit training/);
+  R.apply(s,{t:'end'});while(s.phase==='ops')R.apply(s,{t:'end'});
+  assert.equal(R.canPlay(s,seat,'market'),false);assert.equal(s.reveals[0].seat,seat);
+  R.apply(s,{t:'deploy',pick:p.shelf[0].id});
+  assert.equal(s.shareRaw[seat],12,'能力首位 +5、对齐首位 +3、发布会 +4');
+});
+
+test('六家公司可完成可重放对局，三份公开工单和全球里程碑保持唯一', ()=>{
+  const run=()=>{
+    const s=R.create([0,1,2,3,4,5],100,{humans:[]});
+    assert.equal(s.lots.filter(l=>l.kind==='talent').length,3+Number(s.ev==='poach'));
+    assert.equal(s.offers.length,3);assert.equal(new Set(s.offers.map(c=>c.client)).size,3);
+    for(let i=0;s.phase!=='end'&&i<20000;i++)R.apply(s,R.bot(s));
+    assert.equal(s.phase,'end');assert.equal(s.ps.length,6);assert.ok(s.end);
+    for(const h of s.hist){
+      assert.ok(h.snaps.reduce((n,p)=>n+p.share,0)<=100);
+      assert.ok(h.items.flat().filter(x=>x.src==='sota').length<=1);
+    }
+    const awards=s.hist.flatMap(h=>h.items.flat()).filter(x=>x.src==='milestone').map(x=>x.a);
+    assert.deepEqual(awards.slice().sort((a,b)=>a-b),s.milestones);assert.equal(new Set(awards).size,awards.length);
+    return s;
+  };
+  assert.deepEqual(run(),run());
 });
 
 test('难题：需要已部署模型能力达标；团队与算力锁在攻关里（不能训练、不能推理）；进度累积，先攻克者独得 AGI，对手攻关被放回', ()=>{
@@ -365,7 +450,7 @@ test('文字表：引擎会输出的每个 id 都有中文和英文；界面里�
   R.ROUND_EVENTS.forEach(e=>keys.push(...['name','effect','text'].map(k=>'ev.'+e+'.'+k)));
   R.EVENTS.forEach(e=>keys.push('frontier.'+e+'.name','frontier.'+e+'.eff',...[0,1,2].map(i=>'frontier.'+e+'.'+i)));
   R.PROBLEMS.forEach(p=>keys.push('prob.'+p.id+'.name','prob.'+p.id+'.text'));
-  for(let i=0;i<12;i++)keys.push('client.'+i);
+  R.CONTRACTS.forEach(c=>keys.push('client.'+c.client,'rew.'+c.rew.k,'pen.'+c.pen.k));
   ['cap','safe','share','stars','team'].forEach(k=>keys.push('req.'+k));
   ['cash','income','agi','share'].forEach(k=>keys.push('rew.'+k));
   ['agi','cash'].forEach(k=>keys.push('pen.'+k));
@@ -612,15 +697,14 @@ test('SOTA：每轮结算时能力最高的已部署模型（并列取对齐低�
   assert.equal(R.frontier(s).seat,1,'同能力取对齐低者');
 });
 
-test('账单预估：闲置算力 = 当前时与结算收入一致；算力少了实际服务被封顶，合同风险按实际供应判断', ()=>{
+test('账单预估：闲置算力 = 当前时与结算收入一致；算力少了实际服务被封顶', ()=>{
   const s=R.create([0,4,9,11],5,{humans:[]});const p=s.ps[0];
-  p.share=30;p.contracts=[{...clientOrder('k1'),compute:[],team:[],due:s.round}];
+  p.share=30;
   const cap=R.capacity(p),full=R.forecast(s,p,cap),inc=R.incomeLines(s,p);
   assert.equal(full.income,inc.total);assert.equal(full.served,inc.served);
   const low=R.forecast(s,p,1),hi=R.forecast(s,p,10);
   assert.equal(low.served,R.C.serve);assert.equal(hi.served,30);assert.ok(low.income<hi.income);
-  assert.deepEqual(low.risk,['k1']);assert.deepEqual(low.miss,['k1'],'今轮到期的合同算作会不达标');
-  assert.deepEqual(R.forecast(s,p,10).risk,['k1']);
+
 });
 
 test('市场租赁按当轮牌价收钱，禁止重复出租及用于训练，下一轮归还', ()=>{
