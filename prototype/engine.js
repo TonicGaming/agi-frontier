@@ -540,7 +540,7 @@ function startDeploy(s){
       if(j.left>0)continue;
       const roll=1+ri(s,6),gain=j.plan.gains[roll-1],align=j.plan.align+j.red;
       const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
-      const m={id:s.uid++,name:null,f:p.f,v:p.ver+1+p.shelf.length,cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
+      const m={id:s.uid++,name:null,f:p.f,v:nextVer(base,gain),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
       p.shelf.push(m);release(p,j);returnData(p,j);
       s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe,rounds:s.round-j.started+1});
       if(!s.best.jump||gain>s.best.jump.gain)s.best.jump={round:s.round,seat,gain,cap:m.cap};
@@ -578,6 +578,9 @@ function nextDeploy(s){
   settle(s);
 }
 // 模型引用：没改名时 name 为空，界面用「公司前缀 + 版本号」按当前语言拼出默认名。
+// 版本号：第一版是 1；能力增长 ≤3 只是微调，+0.1；更大才是下一个大版本。
+// ponytail: 数字版本，连续 10 次微调会从 1.9 进到 2；真遇到再改成字符串。
+const nextVer=(base,gain)=>!base?1:gain<=3?Math.round(base.v*10+1)/10:Math.floor(base.v)+1;
 const mref=m=>({f:m.f,v:m.v,name:m.name});
 // 发布得分：能力比上一个在线模型多出的部分 − 2；再按 能力 − 对齐 的差距加分（≤0：3，1–2：2，3：1，更大：0）。另保留全球首次能力里程碑。
 const gapAgi=g=>g<=0?3:g<=2?2:g===3?1:0;
@@ -952,7 +955,7 @@ function bot(s){
   return {t:'end'};
 }
 
-const Rules={create,apply,bot,plan,trainBreakdown,contractBreakdown,leaseable,leaseBase,leaseCash,incomeLines,forecast,held,over,discardable,raiseOk,raiseCash,STAGES,LIMIT,attackPlan,blockers,canPlay,minBid,frontier,ranks,turnOrder,freeTalents,freeCompute,computeTotal,capacity,serveCap,rentable,
+const Rules={nextVer,create,apply,bot,plan,trainBreakdown,contractBreakdown,leaseable,leaseBase,leaseCash,incomeLines,forecast,held,over,discardable,raiseOk,raiseCash,STAGES,LIMIT,attackPlan,blockers,canPlay,minBid,frontier,ranks,turnOrder,freeTalents,freeCompute,computeTotal,capacity,serveCap,rentable,
   doomFaces,dataQ,talent,rentValue,stars,teamFee,FIRMS,NATIONS,TALENTS,CARDS,DECK,ROUND_EVENTS,EV_NAT,EVENTS,PROBLEMS,CONTRACTS,MAX_PLAYERS,C,PHASES};
 if(typeof module!=='undefined'&&module.exports)module.exports=Rules;else this.Rules=Rules;
 }).call(typeof window!=='undefined'?window:globalThis);

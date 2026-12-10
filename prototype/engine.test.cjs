@@ -745,3 +745,7 @@ test('训练明细与完工骰一致，高工程搭配 RSI 才能首轮完成', 
   assert.equal(r.align,a.safety+a.data+a.other+a.card);
   assert.equal(d.total,Math.max(d.minimum,Math.ceil(d.work/(d.baseRate+d.compute+d.engineering))+d.synergy)+d.card);
 });
+
+test('版本号：首版 1，能力增长 ≤3 加 0.1，更大进下一个大版本',()=>{
+  assert.equal(R.nextVer(null,2),1);assert.equal(R.nextVer({v:1},3),1.1);assert.equal(R.nextVer({v:1.1},1),1.2);assert.equal(R.nextVer({v:1.2},4),2);
+});
