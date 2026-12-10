@@ -1873,6 +1873,7 @@ html:root{
   .tb-col.n3 .tb-who .nm{font-size:15px}
   .tb-col.n3 .tb-st .kv b{font-size:17px}
   .tb-col.n3 .tb-last .e{display:none}
+  .tb-col.n3 .tb-last.empty{display:none}
   .tb-col.n3 .fund li{height:16px;font-size:10.5px}
 
   /* ---------- 毡面 ---------- */
@@ -2041,7 +2042,7 @@ html:root{
   .tb-felt-auction .bids{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
   .tb-felt-auction .bids .ib{border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);background:var(--card)}
   .tb-felt-auction .bids .mytag .tag{border:2px solid var(--ink)}
-  .tb-felt-auction .queue{grid-area:queue;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;padding:8px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:var(--tb-sh)}
+  .tb-felt-auction .queue{grid-area:queue;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;min-height:0;overflow:auto;padding:8px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:var(--tb-sh)}
   .tb-felt-auction .lotres{border:2px solid var(--ink);box-shadow:var(--tb-sh)}
 
   /* ---------- 部署 / 结算在毡面上 ---------- */
