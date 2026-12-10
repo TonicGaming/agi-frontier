@@ -155,7 +155,7 @@ function draw(s,p,n){
 }
 
 function create(firms=[1,0,2,3],seed=1,opts={}){
-  if(firms.length<2||firms.length>4||new Set(firms).size!==firms.length||firms.some(f=>!FIRMS[f]))throw Error('pick 2-4 distinct firms');
+  if(firms.length<2||firms.length>6||new Set(firms).size!==firms.length||firms.some(f=>!FIRMS[f]))throw Error('pick 2-4 distinct firms');
   const humans=opts.humans||[0];
   const s={seed,rng:(seed>>>0)||1,uid:1,round:0,phase:'auction',turn:0,ps:[],talentDeck:[],computeDeck:[],eventDeck:[],ev:null,
     lots:[],lotIdx:-1,auction:null,mini:null,won:[],reveals:[],launches:[],offers:[],offerSeq:0,milestones:[],plays:[],end:null,report:null,generic:100,

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>前沿竞局 · AGI Frontier</title>
 <style>/*STYLE*/</style>
-<style>/*VSTYLE*/</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -63,7 +62,6 @@
 <script>/*I18N*/</script>
 <script>/*ENGINE*/</script>
 <script>/*SHADER*/</script>
-<script>/*VJS*/</script>
 <script>/*UI*/</script>
 </body>
 </html>

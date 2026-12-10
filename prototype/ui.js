@@ -174,6 +174,142 @@ function opps(){
       (table?kv('crown','AGI',rn('s'+i+'.agi',p.agi))+kv('cards',L('ui.hand'),rn('s'+i+'.hand',p.hand.length)):capSafe(p.model))+(so===i?sotaTag('mini'):'')+stageTag(p)+pips+prob+
       (table?'<span class="recent-actions">'+recentActions(i)+'</span>'+(pending?.seat===i&&s.plays.at(-1)?.seat!==i?'<span class="thinking">···</span>':''):'')+'</button>'}).join('')+'</div>';
 }
+// ---------- 牌桌：对手坐在左右两列，中间是毡面，我的垫子在底部 ----------
+// 座位按座号排：左列放前一半（多出的一位放左边），右列放后一半，各自从上到下。1 位对手只有左列。
+// 融资进度：天使 → A → B → C → 上市。指示物停在已到的那一级；本轮已融资时指示物换成勾、发亮。
+function fundTrack(p){
+  const n=p.stage||0,raised=n>0&&p.raisedRound===s.round,cur=n?L('stage.'+R.STAGES[n-1].id):L('stage.none');
+  const label=L('ui.ladder')+' · '+cur+(raised?' · '+L('ui.raised'):'');
+  return '<ol class="fund'+(raised?' raised':'')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+R.STAGES.map((st,k)=>
+    '<li class="'+(k<n-1?'done':k===n-1?'at':'')+'" title="'+esc(L('stage.'+st.id))+'"><span>'+esc(L('stage.'+st.id+'.s'))+'</span>'+(k===n-1?'<i class="pin" aria-hidden="true">'+ic(raised?'check':'coin')+'</i>':'')+'</li>').join('')+'</ol>';
+}
+const lastPlay=i=>{const p=s.plays||[];for(let k=p.length-1;k>=0;k--)if(p[k].seat===i&&p[k].t!=='end')return {x:p[k],k};return null};
+const fan=(i,n)=>{const m=Math.min(n,7);return '<span class="tb-fan" title="'+esc(L('ui.hand')+' '+n)+'">'+Array.from({length:m},(_,k)=>'<i style="--r:'+((k-(m-1)/2)*8).toFixed(1)+'deg;--x:'+k*5+'px"></i>').join('')+'<b>'+rn('s'+i+'.hand',n)+'</b></span>'};
+function seatJobs(p){
+  const pips=p.jobs.filter(j=>j.kind==='train').map(j=>'<span class="pips" title="'+esc(L('ui.inTrain')+' · '+L('ui.left')+' '+j.left)+'">'+ic('rocket')+
+    (j.plan.rounds>6?'<b>'+j.left+'</b>':Array.from({length:j.plan.rounds},(_,k)=>'<i class="'+(k<j.plan.rounds-j.left?'on':'')+'"></i>').join(''))+'</span>').join('');
+  const pr=p.jobs.filter(j=>j.kind==='prob').map(j=>'<span class="pb" title="'+esc(pname(j.pid)+' · '+j.progress+'/'+j.work)+'">'+ic('atom')+'<span class="jbar"><i style="width:'+Math.min(100,Math.round(j.progress*100/j.work))+'%"></i></span></span>').join('');
+  return pips+pr;
+}
+// 座位前面：它这轮最后打出的那一手（留到它再次行动）。
+function lastCard(i){
+  const lp=lastPlay(i);
+  if(!lp)return '<span class="tb-last empty" aria-hidden="true"></span>';
+  const x=lp.x,c=x.t==='card'?R.CARDS[x.card]:null,fresh=beat&&beat.k===lp.k,onMe=x.seat!==ME&&(x.fx||[]).some(f=>f.seat===ME&&f.k!=='ap');
+  return '<button class="tb-last'+(fresh?' fresh':'')+(onMe?' onme':'')+'" data-act="playinfo" data-k="'+lp.k+'" title="'+esc(playTitle(x)+' · '+playLine(x))+'" aria-label="'+esc(playTitle(x)+' · '+playLine(x))+'">'+
+    '<span class="h">'+ic(recentIcon(x))+'<b>'+esc(playTitle(x))+'</b>'+(c?'<i>'+ic('coin')+c.cost+'</i>':'')+(x.target!=null?'<i class="t">'+ic('right')+logo(s.ps[x.target].f)+'</i>':'')+'</span>'+
+    '<span class="e">'+esc(playLine(x))+'</span></button>';
+}
+// 拍卖时座位前面是它对这件拍品的状态；结算时是本轮收入 / AGI / 实际服务。
+function aucTag(i,a,seller,lot){
+  const out=a.out.includes(i),turn=s.turn===i,high=a.high===i,won=seller==null&&lot&&s.won[i][lot.kind];
+  return i===seller?'<span class="tag">'+ic('coin')+L('ui.seller')+'</span>':high?'<span class="tag hi">'+ic('gavel')+L('ui.high')+'<b>'+a.bid+'</b></span>':won?'<span class="tag out">'+ic('check')+L('ui.won')+'</span>':out?'<span class="tag out">'+ic('x')+L('ui.out')+'</span>':turn?'<span class="tag now">'+ic('hand')+L('ui.bidding')+'</span>':'<span class="tag">'+ic('clock')+L('ui.waiting')+'</span>';
+}
+function settleChips(i){
+  const r=s.report&&s.report.rows.find(x=>x.seat===i);if(!r)return '';
+  return '<span class="tb-chips"><span class="ch inc" title="'+esc(L('ui.income'))+'">'+ic('coin')+'<b>+'+r.income+'</b></span><span class="ch agi'+(r.agi<0?' neg':'')+'" title="AGI">'+ic('crown')+'<b>'+(r.agi<0?'−':'+')+Math.abs(r.agi)+'</b></span>'+
+    '<span class="ch srv" title="'+esc(L('ui.served'))+'">'+ic('share')+'<b>'+r.served+'%</b></span></span>';
+}
+function seat(i,mode,auc){
+  const p=s.ps[i],order=s.order||R.turnOrder(s),so=sotaSeat()===i,cap=R.serveCap(p),short=p.share>cap;
+  const acting=mode==='auction'?s.turn===i:shownSeat()===i,think=mode==='ops'&&pending&&pending.seat===i&&!beat;
+  const out=mode==='auction'&&(auc.a.out.includes(i)||i===auc.seller);
+  const dl=mode==='share'&&s.shareBefore?s.shareMid[i]-s.shareBefore[i]:null;
+  const front=mode==='auction'?aucTag(i,auc.a,auc.seller,auc.lot):mode==='settle'?settleChips(i):lastCard(i);
+  return '<div class="tb-seat'+(acting?' turn':'')+(out?' out':'')+'" data-seat="'+i+'" style="--c:'+color(p.f)+'">'+
+    '<button class="tb-who" data-act="seatinfo" data-seat="'+i+'" title="'+esc(nm(i))+'" aria-label="'+esc(nm(i))+'"><span class="av">'+logo(p.f)+flag(natOf(p.f))+'<i class="ord" title="'+esc(L('ui.order'))+'">'+(order.indexOf(i)+1)+'</i></span>'+
+      '<b class="nm">'+esc(nm(i))+'</b>'+(so?sotaTag('mini'):'')+(think?'<span class="tb-think" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</button>'+
+    '<div class="tb-st">'+kv('coin',L('ui.cash'),rn('s'+i+'.cash',p.cash),'st-cash')+kv('crown','AGI',rn('s'+i+'.agi',p.agi),'st-agi')+
+      kv('share',L('ui.share'),rn('s'+i+'.share',p.share,'%')+'<small>/'+cap+'%</small>','st-share'+(short?' bad':''),short?L('ui.short'):L('tip.shareLim',{n:R.C.serve}))+fan(i,p.hand.length)+'</div>'+
+    '<div class="tb-model" title="'+esc(p.model?mname(p.model)+' · '+L('ui.cap')+' '+p.model.cap+' / '+L('ui.safe')+' '+p.model.safe:L('ui.noModel'))+'"><b>'+(p.model?esc(mname(p.model)):'—')+'</b>'+capSafe(p.model)+'</div>'+
+    fundTrack(p)+'<div class="tb-jobs">'+seatJobs(p)+'</div>'+
+    '<div class="tb-front">'+front+'</div>'+
+    (dl!=null&&dl?'<i class="tb-dl '+(dl>0?'up':'dn')+'" title="'+esc(L('ui.share'))+'">'+(dl>0?'+':'−')+Math.abs(dl)+'%</i>':'')+'</div>';
+}
+function table(mode,felt,auc){
+  const ids=s.ps.map((_,i)=>i).filter(i=>i!==ME),n=ids.length,nl=Math.ceil(n/2),cols=[ids.slice(0,nl),ids.slice(nl)];
+  const col=(list,side)=>list.length?'<div class="tb-col '+side+' n'+list.length+'">'+list.map(i=>seat(i,mode,auc)).join('')+'</div>':'';
+  return '<section class="tb-scene n'+n+(cols[1].length?'':' one')+'" data-mode="'+mode+'">'+col(cols[0],'left')+'<div class="tb-felt tb-felt-'+mode+'">'+felt+'</div>'+col(cols[1],'right')+'</section>';
+}
+
+// ---------- 毡面：操作阶段 ----------
+const hitsOnMe=()=>s.plays.map((x,k)=>({x,k})).filter(({x})=>x.seat!==ME&&(x.fx||[]).some(f=>f.seat===ME&&f.k!=='ap'));
+let playFilter='all';
+function playsPanel(){
+  const me=hitsOnMe(),list=playFilter==='me'?me:s.plays.map((x,k)=>({x,k})).filter(({x})=>x.t!=='end');
+  const row=({x,k})=>{const fx=(x.fx||[]).filter(f=>f.seat===ME&&f.k!=='ap'&&x.seat!==ME);
+    return '<button class="play'+(fx.length?' onme':'')+'" data-act="playinfo" data-k="'+k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(nm(x.seat)+' · '+playTitle(x)+' · '+playLine(x))+'">'+logo(s.ps[x.seat].f)+'<b>'+esc(playTitle(x))+(x.target!=null?ic('right')+logo(s.ps[x.target].f):'')+'</b>'+
+      (fx.length?'<span class="fxm">'+fx.map(f=>'<span>'+ic(FXI[f.k]||'ops')+'<s>'+f.from+'</s>'+ic('right')+'<b>'+f.to+'</b></span>').join('')+'</span>':'<small>'+esc(playLine(x))+'</small>')+'</button>'};
+  return '<div class="pfilter" role="group">'+btn('cards',L('ui.all'),'pfilter',{cls:'sm',attrs:'data-v="all" aria-pressed="'+(playFilter==='all')+'"',tip:L('ui.plays')})+
+    btn('skull',L('ui.toMe'),'pfilter',{cls:'sm tome',attrs:'data-v="me" aria-pressed="'+(playFilter==='me')+'"',num:me.length||null,tip:L('ui.toMeTip')})+'</div>'+
+    '<div class="tb-plays" aria-live="polite">'+(list.map(row).join('')||'<small class="none">—</small>')+'</div>';
+}
+function tabsPanel(withMarket){
+  const p=s.ps[ME],me=hitsOnMe().length;
+  const list=(withMarket?[['market','pie']]:[]).concat([['contracts','sign'],['problems','atom'],['funding','coin'],['plays','cards']]);
+  if(!list.some(x=>x[0]===tab))tab=withMarket?'market':'plays';
+  const held=p.contracts.filter(c=>c.src==='offer'),taken=s.offers.filter(k=>!k).length;
+  const body=tab==='contracts'?held.map(k=>offerCard(k,-1-p.contracts.indexOf(k),true)).join('')+s.offers.map((k,i)=>k?offerCard(k,i,false):'').join('')+(taken?'<p class="lbl">'+ic('x')+taken+'</p>':''):
+    tab==='funding'?fundingPanel(p):tab==='problems'?probList():tab==='market'?board():playsPanel();
+  return '<aside class="panel tb-tabs"><div class="tabs" role="tablist">'+list.map(([k,i])=>btn(i,L(k==='plays'?'tab.plays':'tab.'+k),'tab',{cls:'sm tab'+(k==='plays'&&me?' hot':''),num:k==='plays'&&me?me:null,tip:L(k==='plays'?'ui.plays':'tab.'+k),attrs:'data-t="'+k+'" role="tab" aria-selected="'+(tab===k)+'"'})).join('')+'</div><div class="tabbody">'+body+'</div></aside>';
+}
+function topRow(){
+  const won=s.lots.filter(l=>l.result&&l.result.seat>=0);
+  return '<div class="tb-fl-top">'+evChip()+(won.length?'<span class="lastlots" title="'+esc(L('ui.lastLots'))+'">'+ic('gavel')+won.map(l=>'<span class="ll" title="'+esc(nm(l.result.seat)+' · '+lotName(l)+' · '+l.result.price)+'">'+logo(s.ps[l.result.seat].f)+'<i>'+(l.kind==='talent'?ic('user'):l.kind==='compute'?l.card.v:l.q+'★')+'</i><b>'+l.result.price+'</b></span>').join('')+'</span>':'')+'</div>';
+}
+// 行动点时间线：这家本轮已做的动作（可点开）+ 正在做的这一步 + 还没用的空格。
+function apLine(i){
+  const done=s.plays.map((x,k)=>({x,k})).filter(({x})=>x.seat===i&&x.t!=='end'),total=Math.max(R.C.ap,done.length+s.ps[i].ap),cur=beat&&beat.seat===i?beat.k:-1;
+  return '<span class="tb-ap" title="'+esc(L('ui.apLeft')+' '+s.ps[i].ap)+'" aria-label="'+esc(L('ui.apLeft')+' '+s.ps[i].ap)+'">'+Array.from({length:total},(_,k)=>{const d=done[k];
+    return d?'<button class="pip done'+(d.k===cur?' now':'')+'" data-act="playinfo" data-k="'+d.k+'" title="'+esc(playTitle(d.x))+'" aria-label="'+esc(playTitle(d.x))+'">'+ic(recentIcon(d.x))+'</button>':'<i class="pip'+(k===done.length&&!beat?' think':'')+'"></i>'}).join('')+'</span>';
+}
+// 对手回合的毡面中央：谁在行动（大标识 + 行动点），这一手摆在出牌位；打到我时换成对决：他在左，我被改的数字在右从旧值滚到新值。
+function spot(){
+  const x=beat&&!beat.quick&&s.plays[beat.k],seatI=x?x.seat:pending?pending.seat:s.turn;
+  if(seatI<0||seatI===ME&&!x)return '';
+  const p=s.ps[seatI],intro=introSeat===seatI&&performance.now()-introAt<D(700);
+  const who='<div class="tb-actor'+(intro?' intro':'')+'"><span class="big">'+logo(p.f)+'</span><b class="disp">'+esc(nm(seatI))+'</b>'+apLine(seatI)+(x?'':'<span class="tb-think" aria-hidden="true"><i></i><i></i><i></i></span>')+'</div>';
+  if(!x||!bigAction(x)&&!beat.me)return '<div class="tb-spotwrap" style="--c:'+color(p.f)+'">'+who+'</div>';
+  const card='<div class="tb-card">'+actBody(x)+'</div>';
+  if(!beat.me)return '<div class="tb-spotwrap" style="--c:'+color(p.f)+'">'+who+'<div class="tb-spot table-play" data-act="playinfo" data-k="'+beat.k+'" role="button" tabindex="0" title="'+esc(playTitle(x))+'" aria-label="'+esc(nm(seatI)+' · '+playTitle(x))+'">'+card+'</div></div>';
+  const fx=(x.fx||[]).filter(f=>f.seat===ME&&f.k!=='ap').slice(0,2),m=s.ps[ME];
+  const mine='<div class="tb-def" title="'+esc(nm(ME))+'"><span class="who">'+logo(m.f)+'<b class="disp">'+esc(nm(ME))+'</b></span>'+fx.map(f=>{const d=f.to-f.from,suf=f.k==='share'||f.k==='promo'?'%':f.k==='stars'?'★':'';
+    return '<div class="dstat" aria-label="'+esc(L('fx.'+f.k)+' '+f.from+' → '+f.to)+'"><span class="dic">'+ic(FXI[f.k]||'ops')+'<em>'+L('fx.'+f.k)+'</em></span><b class="dnum" data-from="'+f.from+'" data-to="'+f.to+'" data-s="'+suf+'">'+f.from+suf+'</b>'+(Number.isFinite(d)?'<i class="dd '+(d<0?'dn':'up')+'">'+delta(f)+'</i>':'')+'</div>'}).join('')+'</div>';
+  return '<div class="tb-spotwrap duel" style="--c:'+color(p.f)+'">'+who+'<div class="tb-duel table-play" data-act="playinfo" data-k="'+beat.k+'" role="button" tabindex="0" title="'+esc(playTitle(x))+'" aria-label="'+esc(nm(seatI)+' · '+playTitle(x))+'">'+card+'<span class="vs">'+ic('right')+'</span>'+mine+'</div></div>';
+}
+// 对决里的数字：命中那一刻（beat.hitAt）开始从旧值滚到新值。
+let duelRaf=0;
+function duelCount(){
+  cancelAnimationFrame(duelRaf);
+  const els=[...document.querySelectorAll('.dnum[data-to]')];if(!els.length)return;
+  const set=k=>els.forEach(e=>{const a=+e.dataset.from,b=+e.dataset.to;e.textContent=(Number.isFinite(a)&&Number.isFinite(b)?Math.round(a+(b-a)*k):k<1?a:b)+e.dataset.s;e.classList.toggle('rolling',k>0&&k<1);e.classList.toggle('landed',k>=1)});
+  if(!beat||!beat.me||still||window.__fast){set(1);return}
+  const t0=beat.hitAt,dur=D(600);
+  const step=()=>{const k=Math.max(0,Math.min(1,(performance.now()-t0)/dur));set(1-Math.pow(1-k,3));if(k<1&&beat)duelRaf=requestAnimationFrame(step)};
+  step();
+}
+// 回合开场：行动的公司换人时，中央的大标识扫入（约 500ms），座位亮起。
+let introSeat=-1,introAt=0,introLast=-1;
+function introTrack(){
+  if(view!=='game'||!s||s.phase!=='ops'){introLast=-1;return}
+  const i=shownSeat();if(i!==introLast){introLast=i;introSeat=i;introAt=performance.now()}
+}
+function opsFelt(){
+  const p=s.ps[ME],ph=phoneLayout();
+  const ft=R.freeTalents(p),fc=R.freeCompute(p).map(c=>c.id);
+  sel.team=sel.team.filter(t=>ft.includes(t));sel.compute=sel.compute.filter(c=>fc.includes(c));sel.data=sel.data.filter(id=>p.data.some(d=>d.id===id));
+  if(bench.mode==='prob'&&bench.pid&&!s.problems.includes(bench.pid))bench.pid=null;
+  const mine=s.turn===ME&&!pending&&!beat&&!s.mini;
+  let mid;
+  if(s.mini&&s.mini.type==='rent')mid=rentPanel();
+  else if(mine&&!ph)mid=sBench().replace('id="line">','id="line">'+hitChips(reviewHits,true));
+  else mid=spot()+(mine?hitChips(reviewHits,true):'');
+  const tray=mine&&!ph&&!s.mini;
+  return topRow()+(tray||ph?'':'<div class="tb-fl-mkt public-market">'+board()+'</div>')+'<div class="tb-fl-mid'+(tray?' tray':'')+'">'+mid+'</div>'+tabsPanel(tray||ph);
+}
+const PHONE='(max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait)';
+const phoneLayout=()=>matchMedia(PHONE).matches;
+let sheet=false;
 // 回看时顶栏（轮次、赛道、各家小条、灭世风险）显示所选那一轮的快照，而不是终局。
 function replayView(){
   const H=s.hist,k=Math.max(1,Math.min(replay.step,H.length)),at=replay.hov&&replay.hov<=k?replay.hov:k,h=H[at-1];if(!h)return s;
@@ -192,7 +328,7 @@ function bandIn(){
   const steps='<ol class="steps" aria-label="'+esc(L('ui.phases'))+'">'+PHASE.map((icon,k)=>'<li class="'+(k===phase?'on':k<phase?'done':'')+'"'+(k===phase?' aria-current="step"':'')+' title="'+esc(L('phase.'+k))+'">'+ic(icon)+'<span>'+L('phase.'+k)+'</span></li>').join('')+'</ol>';
   const doom='<div class="doom '+(fr.faces?'hot':'')+'" title="'+esc(L('tip.doom',{g:fr.gap,n:fr.faces}))+'">'+
     '<span class="sk">'+ic('skull')+'</span><em>'+L('ui.doom')+'</em><b>'+fr.faces+'<small>/20</small></b>'+faces(fr,s._d20!=null?s._d20:s.phase==='settle'&&dieShown===s.round&&s.report?s.report.d20:0)+'</div>';
-  $('#band').innerHTML='<div class="clock"><b class="rlabel">'+L('ui.round',{n:s.round})+'</b>'+steps+'</div>'+track()+doom+gearBtn()+opps()+(view==='game'&&s.phase!=='end'?turnStatus():'');
+  $('#band').innerHTML='<div class="clock"><b class="rlabel">'+L('ui.round',{n:s.round})+'</b>'+steps+'</div>'+track()+doom+gearBtn()+(view==='replay'?opps():'')+(view==='game'&&s.phase!=='end'?turnStatus():'');
 }
 const gearBtn=()=>btn('gear','','settings',{tip:L('ui.settings'),cls:'gear'});
 
@@ -256,7 +392,7 @@ function me(){
     '<div class="ms'+(p.share>lim?' bad':'')+'" title="'+esc(L('tip.shareLim',{n:R.C.serve}))+'">'+ic('share')+'<em>'+L('ui.share')+'</em><b>'+rn('me.share',p.share,'%')+'</b><small>/'+lim+'%</small></div>'+
     '<div class="ms agi" title="'+esc('AGI / '+R.C.goal+' · #'+rk)+'">'+ic('crown')+'<em>AGI</em><b>'+rn('me.agi',p.agi)+'</b><small>#'+rk+'</small></div>'+
     // 一行：本轮预计收入、融资阶段、在做的项目、未完成的合同 / 里程碑。
-    '<div class="msx"><button class="ms inc'+(inc.lost?' bad':'')+'" data-act="proj" title="'+esc(L('ui.proj')+': '+projLines(p))+'" aria-label="'+esc(L('ui.proj')+' +'+inc.total)+'">'+ic('trend')+'<em>'+L('ui.income')+'</em><b>+'+inc.total+'</b></button>'+stageTag(p)+jobBadges(ME)+
+    '<div class="msx"><button class="ms inc'+(inc.lost?' bad':'')+'" data-act="proj" title="'+esc(L('ui.proj')+': '+projLines(p))+'" aria-label="'+esc(L('ui.proj')+' +'+inc.total)+'">'+ic('trend')+'<em>'+L('ui.income')+'</em><b>+'+inc.total+'</b></button>'+fundTrack(p)+jobBadges(ME)+
     (p.contracts.length?'<span class="obl" aria-label="'+esc(L('ui.obligations'))+'">'+obligations(p)+'</span>':'')+'</div>'+
     modelCard(p.model,p.f,'mine',sotaSeat()===ME)+hitChips(hits,false)+'</section>';
 }
@@ -303,15 +439,29 @@ const tokTip=(k,id)=>{const p=s.ps[ME];
   if(k==='c'){const c=p.compute.find(c=>c.id===id);return L('ui.computeN',{n:c.v})+(c.from!=null?' ('+L('ui.rented')+')':'')+' — '+USE.compute(c.v)}
   const d=p.data.find(d=>d.id===id);return L('ui.dataN',{n:d.q})+' — '+USE.data(d.q)};
 function dock(){
-  // 结算、终局只看舞台；底栏收起，主按钮不被挤出屏幕。
-  if(view!=='game'||!s||s.phase==='settle'||s.phase==='end'){$('#dock').innerHTML='';return}
-  const lot=s.phase==='auction'&&s.lots[s.lotIdx];
-  const right=s.phase==='ops'&&!(s.mini&&s.mini.type==='resale')?handRow():libs(lot?lot.kind:s.mini?'compute':null,false);
-  // 在做的项目：桌面上放在右栏顶部一条（不把「我的状态」撑高）；竖屏时在固定底栏「我的状态」里。
+  if(view!=='game'||!s||s.phase==='end'){$('#dock').innerHTML='';return}
+  const ph=phoneLayout(),resale=s.mini&&s.mini.type==='resale',lot=s.phase==='auction'&&s.lots[s.lotIdx];
+  const mine=s.phase==='ops'&&s.turn===ME&&!pending&&!beat&&!s.mini;
+  if(!mine)sheet=false;
   const hs=document.querySelector('#dock .hand'),hx=hs?hs.scrollLeft:0;
-  $('#dock').innerHTML=me()+'<div class="dockr">'+right+'</div>';
+  const lb=libs(lot?lot.kind:resale?'compute':null,mine,false);
+  let right='<div class="tb-libs">'+lb+'</div>';
+  if(s.phase==='ops'&&!resale){
+    // 手机：资源库和训练台收在抽屉里，底部只留「训练 / 攻关」两个键和手牌。
+    if(ph)right=(sheet?'<div class="tb-sheet"><div class="tb-sheethd">'+btn('x',L('ui.close'),'sheet',{cls:'sm',attrs:'data-v="0"'})+'</div>'+lb+sBench()+'</div>':'')+
+      '<div class="tb-sheetbar">'+btn('rocket',L('ui.train'),'sheet',{cls:'sm',attrs:'data-m="train" data-v="1"',off:!mine,why:[{k:'turn'}]})+btn('atom',L('ui.attack'),'sheet',{cls:'sm',attrs:'data-m="prob" data-v="1"',off:!mine,why:[{k:'turn'}]})+'</div>'+handRow();
+    else right+=handRow();
+  }
+  $('#dock').innerHTML='<div class="tb-dock'+(ph?' ph':'')+'" data-phase="'+s.phase+'"><div class="tb-mat">'+me()+'</div><div class="tb-right">'+right+'</div></div>';
   // 手牌横向滚动位置跨重绘保留（打出一张后不跳回开头）。
   const hn=document.querySelector('#dock .hand');if(hn&&hx)hn.scrollLeft=hx;
+}
+// 手牌扇：张数多了就互相叠一点，悬停 / 聚焦时抬起来。
+function fanHand(){
+  const hand=$('.tb-dock .hand');if(!hand)return;
+  const cs=[...hand.querySelectorAll('.hcard')],n=cs.length,cw=152,w=hand.clientWidth-12,ph=phoneLayout();
+  hand.style.setProperty('--ov',(n>1&&!ph?Math.max(-(cw-64),Math.min(8,(w-n*cw)/(n-1))):8)+'px');
+  cs.forEach((c,i)=>{const m=i-(n-1)/2;c.style.setProperty('--r',(ph?0:m*1.6).toFixed(2)+'deg');c.style.setProperty('--dy',(ph?0:m*m*1.1).toFixed(1)+'px');c.style.setProperty('--z',i)});
 }
 
 // ---------- 场景 ----------
@@ -338,7 +488,7 @@ function stage(){
   if(fresh)fxClear();
   st.innerHTML=h;
   if(view==='game'&&s.phase==='settle'&&shareSeen!==s.round&&shareSeq&&!shareSeq.started&&!shareSeq.done)requestAnimationFrame(shareRun);
-  const rl=st.querySelector('.rail');if(rl){rl.scrollTop=rl.scrollHeight;rl.scrollLeft=rl.scrollWidth}
+  const rl=st.querySelector('.tb-plays');if(rl){rl.scrollTop=rl.scrollHeight;rl.scrollLeft=rl.scrollWidth}
   if(fresh){st.scrollTop=0;if(view!=='replay')scrollTo(0,0)}
   const rb=st.querySelector('[data-act=roll]');if(rb&&rollFocus!==s.round){rollFocus=s.round;rb.focus()}
   document.body.classList.toggle('home',view==='setup');
@@ -384,7 +534,7 @@ function sSetup(){
   const groups=R.NATIONS.map(n=>'<section class="natg"><h2 class="nath">'+flag(n)+'<b>'+esc(L('nat.'+n+'.name'))+'</b><small>'+esc(L('nat.'+n+'.perk'))+'</small></h2><div class="firms">'+
     R.FIRMS.map((f,i)=>i).filter(i=>natOf(i)===n).map(i=>{const f=R.FIRMS[i];return '<button class="firm" data-act="firm" data-f="'+i+'" aria-pressed="'+(pick.firm===i)+'" style="--c:'+color(i)+'">'+logo(i)+
       '<b>'+esc(fname(i))+'</b><small>'+esc(fsub(i))+'</small><p>'+ic('plus')+esc(L('firm.'+f.id+'.perk'))+'</p></button>'}).join('')+'</div></section>').join('');
-  const opp=[1,2,3].map(n=>'<button class="ib" data-act="opp" data-n="'+n+'" aria-pressed="'+(pick.opp===n)+'" title="'+esc(L('ui.oppN',{n}))+'">'+ic('bot')+'<b>'+n+'</b></button>').join('');
+  const opp=[1,2,3,4,5].map(n=>'<button class="ib" data-act="opp" data-n="'+n+'" aria-pressed="'+(pick.opp===n)+'" title="'+esc(L('ui.oppN',{n}))+'">'+ic('bot')+'<b>'+n+'</b></button>').join('');
   return '<section class="scene setup"><div class="sethead"><h1 class="title">'+L('ui.title')+' <small>AGI FRONTIER</small></h1>'+
     '<div class="opp" role="group" aria-label="'+esc(L('ui.opp'))+'"><span class="lbl">'+ic('bot')+L('ui.opp')+'</span>'+opp+'</div>'+btn('play',L('ui.start'),'start',{cls:'go'})+gearBtn()+'</div>'+
     '<div class="natgs">'+groups+'</div></section>';
@@ -396,15 +546,7 @@ function lotVisual(lot){return lot.kind==='talent'?face(lot.id):lot.kind==='comp
 const lotName=l=>l.kind==='talent'?tname(l.id):l.kind==='compute'?L('ui.computeN',{n:l.card.v}):L('ui.dataN',{n:l.q});
 // 拍卖厅：正式拍卖和「算力拍卖」共用。拍品队列按类分组（每类两件起），自己每类的库存在底部资源库里高亮对照。
 function sAuction(lot,a,seller){
-  const n=s.ps.length,me=s.ps[ME],resale=seller!=null;
-  const pos=n===2?['l mid','r mid']:n===3?['l r1','l r0','r mid']:['l r1','l r0','r r0','r r1'];
-  const seats=s.ps.map((p,i)=>{
-    const out=a.out.includes(i),turn=s.turn===i,high=a.high===i,won=!resale&&s.won[i][lot.kind];
-    const tag=i===seller?'<span class="tag">'+ic('coin')+L('ui.seller')+'</span>':high?'<span class="tag hi">'+ic('gavel')+L('ui.high')+'</span>':won?'<span class="tag out">'+ic('check')+L('ui.won')+'</span>':out?'<span class="tag out">'+ic('x')+L('ui.out')+'</span>':turn?'<span class="tag now">'+ic('hand')+L('ui.bidding')+'</span>':'<span class="tag">'+ic('clock')+L('ui.waiting')+'</span>';
-    return '<div class="seat '+pos[i]+(out||i===seller?' out':'')+(turn?' turn':'')+(i===ME?' me':'')+'" data-seat="'+i+'" style="--c:'+color(p.f)+';--dur:'+D(750)+'ms">'+
-      '<div class="ring">'+logo(p.f)+'</div><div class="who"><b class="disp">'+flag(natOf(p.f))+'<em class="natn">'+L('nat.'+natOf(p.f)+'.short')+'</em>'+esc(nm(i))+(i===ME?'<small>'+L('ui.you')+'</small>':'')+'</b>'+kv('coin',L('ui.cash'),p.cash)+tag+'</div>'+
-      (high?'<span class="chip" title="'+esc(L('ui.high'))+'">'+a.bid+'</span>':'')+'</div>';
-  }).join('');
+  const me=s.ps[ME],resale=seller!=null;
   let sub='',use;
   if(lot.kind==='talent'){const t=R.talent(lot.id);sub='<div class="role">'+esc(trole(lot.id))+'</div>'+stats(t,true)+kv('coin',L('ui.wage'),t.wage,'',L('tip.wage'));use=USE.talent(t)}
   else if(lot.kind==='compute'){use=USE.compute(lot.card.v);sub=artSub('compute',lot.card.v)+'<div class="infwarn">'+billLine(me,R.capacity(me)+lot.card.v)+'</div>'}
@@ -425,10 +567,10 @@ function sAuction(lot,a,seller){
       const res=r?(r.seat>=0?logo(s.ps[r.seat].f)+'<b>'+r.price+'</b>':'<small>'+ic('x')+L('ui.unsold')+'</small>'):now?'<small>'+ic('gavel')+L('ui.onBlock')+'</small>':'<small>'+L('ui.startPrice')+'</small><b class="mute">'+l.cost+'</b>';
       return '<div class="q '+(now?'now':r?'done':'')+'" title="'+esc(lotName(l))+'"><span class="ic">'+thumb+'</span><span class="res">'+res+'</span></div>';
     }).join('')+'</div>').join('');
-  return '<section class="scene auction">'+(resale?'<div class="interrupt">'+logo(s.ps[seller].f)+esc(L('ui.interrupt',{firm:nm(seller)}))+'</div>':'')+seats+
+  return table('auction',(resale?'<div class="interrupt">'+logo(s.ps[seller].f)+esc(L('ui.interrupt',{firm:nm(seller)}))+'</div>':'')+
     '<div class="lot"><div class="high" aria-live="polite">'+high+'</div>'+
     '<article class="lotcard"><div class="vis">'+lotVisual(lot)+'</div><span class="kind">'+ic(resale?'coin':KIND[lot.kind])+(resale?L('card.resale.name'):L('lib.'+lot.kind))+'</span><h2>'+esc(lotName(lot))+'</h2><div>'+sub+'<span class="price">'+ic('coin')+L('ui.startPrice')+' '+a.cost+'</span>'+overW+'</div><p class="usage" title="'+esc(use)+'">'+esc(use)+'</p></article>'+lotResult()+
-    '<div class="bids">'+bids+'</div></div><div class="queue" aria-label="'+esc(L('ui.lots'))+'">'+evChip()+'<span class="lbl qtitle">'+ic('gavel')+L('ui.lots')+'</span>'+queue+'</div></section>';
+    '<div class="bids"><span class="mytag">'+aucTag(ME,a,seller,resale?null:lot)+'</span>'+bids+'</div></div><div class="queue" aria-label="'+esc(L('ui.lots'))+'">'+evChip()+'<span class="lbl qtitle">'+ic('gavel')+L('ui.lots')+'</span>'+queue+'</div>',{a,seller,lot:resale?null:lot});
 }
 
 // 刚结束的拍品：谁拍下、多少钱，或流拍。自己拍下的要点「继续」；只关别人的停一拍自动走，可点掉。
@@ -626,29 +768,7 @@ function probList(){
       '<b>'+esc(pname(pb.id))+'</b><span class="kvs">'+needTag(pb,mc)+kv('ops','',pb.work,'',L('tip.work'))+kv('crown','','+'+R.attackPlan(s,ME,pb.id,[],[]).agi,'agi','AGI')+'</span>'+
       (by!=null?'<span class="tag out">'+logo(s.ps[by].f)+ic('check')+'</span>':atk)+'</div>'}).join('')+'</div>';
 }
-function benchTabs(){
-  return '<div class="modes">'+btn('rocket',L('ui.train'),'mode',{cls:'sm',attrs:'data-m="train"'})+
-    btn('atom',L('ui.attackGo'),'mode',{cls:'sm',attrs:'data-m="prob"'})+'</div>';
-}
-function sOps(){
-  const p=s.ps[ME];
-  const ft=R.freeTalents(p),fc=R.freeCompute(p).map(c=>c.id);
-  sel.team=sel.team.filter(t=>ft.includes(t));sel.compute=sel.compute.filter(c=>fc.includes(c));sel.data=sel.data.filter(id=>p.data.some(d=>d.id===id));
-  if(bench.mode==='prob'&&bench.pid&&!s.problems.includes(bench.pid))bench.pid=null;
-  // 出牌轨道：点开看效果与改动。
-  // 上轮拍卖结果常驻在出牌记录前面（跨过阶段切换仍看得到谁拍下了什么、多少钱）。
-  const won=s.lots.filter(l=>l.result&&l.result.seat>=0);
-  const rail=evChip()+(won.length?'<span class="lastlots" title="'+esc(L('ui.lastLots'))+'">'+ic('gavel')+won.map(l=>'<span class="ll" title="'+esc(nm(l.result.seat)+' · '+lotName(l)+' · '+l.result.price)+'">'+logo(s.ps[l.result.seat].f)+'<i>'+(l.kind==='talent'?ic('user'):l.kind==='compute'?l.card.v:l.q+'★')+'</i><b>'+l.result.price+'</b></span>').join('')+'</span>':'')+'<span class="lbl">'+ic('cards')+L('ui.plays')+'</span>'+s.plays.map((x,k)=>'<button class="play" data-act="playinfo" data-k="'+k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(playTitle(x)+' · '+playLine(x))+'">'+logo(s.ps[x.seat].f)+'<b>'+esc(playTitle(x))+(x.target!=null?ic('right')+logo(s.ps[x.target].f):'')+'</b><small>'+esc(playLine(x))+'</small></button>').join('');
-  const tabs=[['market','pie'],['contracts','sign'],['problems','atom'],['funding','coin']];
-  const held=p.contracts.filter(c=>c.src==='offer'),taken=s.offers.filter(k=>!k).length;
-  const body=tab==='contracts'?
-    held.map(k=>offerCard(k,-1-p.contracts.indexOf(k),true)).join('')+s.offers.map((k,i)=>k?offerCard(k,i,false):'').join('')+(taken?'<p class="lbl">'+ic('x')+taken+'</p>':''):tab==='funding'?fundingPanel(p):tab==='problems'?probList():board();
-  const side='<aside class="panel side'+(tab==='market'?' market-tab':'')+'"><div class="tabs" role="tablist">'+tabs.map(([k,icn])=>btn(icn,L('tab.'+k),'tab',{cls:'sm tab',attrs:'data-t="'+k+'" role="tab" aria-selected="'+(tab===k)+'"'})).join('')+'</div><div class="tabbody">'+body+'</div></aside>';
-  return '<section class="scene ops"><div class="rail" aria-label="'+esc(L('ui.plays'))+'" aria-live="polite">'+rail+'</div>'+
-    '<aside class="panel public-market">'+board()+'</aside>'+
-    (s.turn===ME&&!pending&&!beat?sBench().replace('id="line">','id="line">'+hitChips(reviewHits,true)): '<section class="bench collapsed">'+benchTabs()+turnStage()+'</section>')+side+
-    '<aside class="panel libcol">'+libs(null,s.turn===ME&&!beat&&!pending,false)+'</aside>'+(s.mini&&s.mini.type==='rent'?rentPanel():'')+'</section>';
-}
+function sOps(){return table('ops',opsFelt())}
 // 对手回合的桌面中央：谁在行动（标识、名字、剩余行动），以及这一步做了什么（卡面 / 团队 / 目标 / 前 → 后）。点它看详情；可跳过、可快进。
 function actBody(x){
   const p=s.ps[x.seat],d=x.d||{},team=d.team?'<span class="jfaces big">'+d.team.map(t=>'<span title="'+esc(tname(t))+'">'+face(t)+'</span>').join('')+'</span>':'';
@@ -663,13 +783,6 @@ function actBody(x){
   else if(d.k==='contract'){const c=s.ps[x.seat].contracts.find(c=>c.client===d.client&&c.src==='offer');main='<b class="pn">'+ic('sign')+esc(L('client.'+d.client))+'</b>'+(c?'<span class="kvs">'+kv('check',L('ui.req'),esc(reqText(c.req)))+kv('coin',L('ui.rew'),esc(contractPay(c)))+'</span>':'')}
   else if(x.t==='end')main='<b class="pn">'+ic('flag')+L('act.end')+'</b>';
   return (x.t==='card'||x.t==='sell'?'':'<h3>'+esc(playTitle(x))+'</h3>')+main+(x.d&&x.t!=='end'?'<p class="pl">'+esc(playLine(x))+'</p>':'')+(fx?'<ul class="fx">'+fx+'</ul>':'');
-}
-function turnStage(){
-  const x=beat&&s.plays[beat.k];
-  if(!x||!bigAction(x))return '';
-  const c=x.t==='card'?R.CARDS[x.card]:null;
-  return '<button class="panel table-play" data-act="playinfo" data-k="'+beat.k+'" style="--c:'+color(s.ps[x.seat].f)+'" title="'+esc(playTitle(x))+'" aria-label="'+esc(playTitle(x))+'">'+
-    logo(s.ps[x.seat].f)+ic(recentIcon(x))+'<b>'+esc(playTitle(x))+'</b>'+(c?kv('coin',L('ui.cost'),c.cost):'')+(x.target!=null?'<span class="tgt">'+ic('right')+logo(s.ps[x.target].f)+'</span>':'')+'</button>';
 }
 // 训练台是否可以直接开训 / 攻关（手机上固定底栏的主键随之变成开训 / 攻关）。
 function benchReady(){
@@ -724,10 +837,11 @@ function sDeploy(after){
   const before=after?s.shareBefore:s.ps.map(p=>p.share),to=after?s.shareMid:null;
   // 市占：重分配前 → 后两张饼图（与常驻市场块同一个组件）。
   const empty=!reveals&&!solves?'<div class="rv hidden">'+ic('archive')+'<h3>—</h3></div>':'';
-  return '<section class="scene deploy"><h2 class="title">'+ic('rocket')+(after?L('ui.reshare'):L('ui.launch'))+'</h2><div class="reveals'+(ev.length>4?' many':'')+'">'+reveals+solves+empty+'</div>'+
-    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(after?shareShift(before,to)+'<div class="row">'+btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'})+'</div>':market())+'</div></section>';
+  return table(after?'share':'deploy','<div class="tb-fl-dep"><div class="reveals'+(ev.length>4?' many':'')+'">'+reveals+solves+empty+'</div>'+
+    '<div class="bottom">'+(stamps?'<div class="stamps">'+stamps+'</div>':'')+decide+(after?shareShift(before,to)+'<div class="row">'+btn('ledger',L('ui.toSettle'),'share-ok',{cls:'go'})+'</div>':market())+'</div></div>');
 }
 
+let sTab='dice';
 function sSettle(){
   const r=s.report;
   const rows=r.rows.slice().sort((a,b)=>r.rankAfter[a.seat]-r.rankAfter[b.seat]).map((x,k)=>{
@@ -754,11 +868,14 @@ function sSettle(){
   const legend='<div class="legend"><span><i class="d"></i>'+fr.faces+'</span><span><i class="c"></i>'+(fr.seat>=0?3:0)+'</span><span><i class="s"></i>2</span></div>';
   const eff={doom:L('frontier.doom.eff'),crisis:L('frontier.crisis.eff',{firm:fr.seat>=0?nm(fr.seat):''}),spill:L('frontier.spill.eff'),calm:L('frontier.calm.eff')}[r.event];
   const card='<div class="evcard '+r.event+'"><span class="kind">'+ic('skull')+'D20</span><h2>'+L('frontier.'+r.event+'.name')+'</h2><p class="flavor">'+esc(L('frontier.'+r.event+'.'+r.text))+'</p><p class="eff">'+esc(eff)+'</p></div>';
-  return '<section class="scene settle"><h2 class="title">'+ic('ledger')+L('ui.settle',{n:r.round})+sw+'</h2><div class="board">'+hd+rows+'</div>'+
+  // 桌面：D20 和结算榜并排；手机：两个页签。每家的收入 / AGI / 实际服务贴在座位前。
+  const two=!phoneLayout(),stabs=two?'':'<div class="tabs" role="tablist">'+btn('dice','D20','stab',{cls:'sm tab',attrs:'data-t="dice" role="tab" aria-selected="'+(sTab==='dice')+'"'})+btn('ledger',L('ui.statement'),'stab',{cls:'sm tab',attrs:'data-t="ledger" role="tab" aria-selected="'+(sTab==='ledger')+'"'})+'</div>';
+  const brd='<div class="board">'+hd+rows+'</div>';
+  return table('settle','<div class="tb-fl-set"><div class="tb-set-top">'+stabs+sw+'</div><div class="tb-set-body '+(two?'both':sTab)+'">'+(two||sTab==='dice'?
     '<div class="panel d20 '+(done?r.event:'')+'"><h3>'+ic('skull')+'<span>D20</span></h3>'+who+
     (s.rolling?'<div class="poly idle" role="img" aria-label="D20"><span>?</span></div>':'<div class="poly '+(done?'done':'rolling')+'" role="img" aria-label="D20'+(done?' = '+r.d20:'')+'"><span>'+(done?r.d20:'')+'</span></div>')+
     faces(fr,done?r.d20:0)+legend+why+
-    (s.rolling?(r.roller===ME?btn('dice',L('ui.roll'),'roll',{cls:'go'}):'<span class="wait">'+logo(s.ps[r.roller].f)+'…</span>'):done?card+btn('play',s.end?L('ui.final'):L('ui.next'),'next',{cls:'go'}):'')+'</div></section>';
+    (s.rolling?(r.roller===ME?btn('dice',L('ui.roll'),'roll',{cls:'go'}):'<span class="wait">'+logo(s.ps[r.roller].f)+'…</span>'):done?card+btn('play',s.end?L('ui.final'):L('ui.next'),'next',{cls:'go'}):'')+'</div>':'')+(two||sTab==='ledger'?brd:'')+'</div></div>');
 }
 
 function sEnd(){
@@ -873,16 +990,19 @@ function syncScrollEl(el){
 function syncScrolls(){document.querySelectorAll(HSCROLL).forEach(syncScrollEl)}
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.matches&&t.matches(HSCROLL))syncScrollEl(t)},true);
 window.addEventListener('resize',syncScrolls);
+let lastPhone=phoneLayout(),rsT=0;
+window.addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const p=phoneLayout();if(p!==lastPhone){lastPhone=p;if(view==='game')render()}else fanHand()},150)});
 
 function render(){
   const ae=document.activeElement,fk=ae&&!ae.closest('#dlg,#ov')?focusKey(ae):null;
   syncCounter();document.documentElement.lang=lang==='zh'?'zh-Hans':'en';document.title=L('ui.title')+' · AGI Frontier';document.documentElement.classList.toggle('fast',speed<1);
   if(view==='game'&&s&&s.phase==='ops'&&s.turn===ME&&!beat&&!pending&&!s.mini&&hits.length)turnOver();
-  band();stage();dock();syncDlg();depHolds();rollNums();
+  introTrack();band();stage();dock();syncDlg();depHolds();rollNums();duelCount();fanHand();
   if(fk&&!$('#dlg').open&&$('#ov').hidden&&document.activeElement===document.body)restoreFocus(fk);
   {const m=$('.mystat');document.documentElement.style.setProperty('--msh',(m&&getComputedStyle(m).position==='fixed'?m.offsetHeight:0)+'px')}
   syncScrolls();bump();schedule();save();
   const ms=document.querySelector('.mystat');document.body.style.setProperty('--dockh',(ms?ms.offsetHeight:0)+'px');
+  {const d=$('#dock');document.documentElement.style.setProperty('--tbdock',(d?d.offsetHeight:150)+'px')}
 }
 function bump(){
   const c=s&&view==='game'?s.ps[ME].cash:null,a=s&&view==='game'?s.ps[ME].agi:null;
@@ -916,7 +1036,7 @@ function cardOut(c,sold){
 function act(a){
   const inAuction=s.phase==='auction'||s.mini&&s.mini.type==='resale';
   const vis=inAuction&&$('.lotcard .vis'),from=vis&&vis.getBoundingClientRect(),seats={};
-  if(inAuction)document.querySelectorAll('.seat[data-seat]').forEach(e=>seats[e.dataset.seat]=e.getBoundingClientRect());
+  if(inAuction){document.querySelectorAll('.tb-seat[data-seat]').forEach(e=>seats[e.dataset.seat]=e.getBoundingClientRect());const m=$('.mystat');if(m)seats[ME]=m.getBoundingClientRect()}
   const lotIdx=s.lotIdx,lot=s.lots[lotIdx],mini=s.mini,wasAuction=s.phase==='auction'&&!s.mini;
   let toLog=null;
   if(s.turn===ME&&!s.ps[ME].bot&&a.t!=='discard'){beat=null;if(reviewHits.length&&s.phase==='ops'){toLog=chipsToLog();reviewHits=[]}}
@@ -1015,7 +1135,7 @@ const rollKeys=(seat,fx)=>fx.filter(f=>ROLLK.includes(f.k)).map(f=>(seat===ME?'m
 // 命中目标：我的哪个格子 / 哪道题 / 市场环图上哪一段 / 哪个座位的哪个数。
 const shown=e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
 const vis=sel=>[...document.querySelectorAll(sel)].find(shown)||null;
-const seatEl=i=>vis('#band .opps [data-seat="'+i+'"]');
+const seatEl=i=>vis('.tb-seat[data-seat="'+i+'"]')||vis('#band .opps [data-seat="'+i+'"]');
 function slotOf(k){
   const sel={cash:'.mystat .cashbig',share:'.mystat .ms:not(.agi):not(.inc),.shrow.me .fromto b',promo:'.mystat .ms:not(.agi):not(.inc)',cloud:'.lib[data-lib=compute]',agi:'.mystat .ms.agi',hand:'#dock .hand',
     stars:'.lib[data-lib=data]',data:'.lib[data-lib=data]',compute:'.lib[data-lib=compute]',cap:'.mystat .mcard0',safe:'.mystat .mcard0',left:'.mystat .jbs',red:'.mystat .jbs',fin:'.mystat .obl'}[k];
@@ -1027,7 +1147,7 @@ function seatSlot(i,keys){
   const seat=seatEl(i);if(i===ME)return slotOf(keys[0]);if(!seat)return null;
   if(keys.some(k=>k==='left'||k==='red'))return seat.querySelector('.pips')||seat;
   const k=keys.find(k=>ROLLK.includes(k));
-  if(k)return seat.querySelector('[data-roll="s'+i+'.'+k+'"]')?.closest('.kv')||seat;
+  if(k)return seat.querySelector('[data-roll="s'+i+'.'+k+'"]')?.closest('.kv,.tb-fan')||seat;
   return seat;
 }
 // 环图上的一段：桌面在左栏常驻市场；窄屏在右栏「市场」页签，看不见就先切过去。
@@ -1040,7 +1160,7 @@ function aim(x){
   const mine=(x.fx||[]).filter(f=>f.seat===ME&&f.k!=='ap'&&!(x.seat===ME));
   if(mine.length)return {me:true,seat:ME,fx:mine,el:()=>slotOf(mine[0].k)};
   const d=x.d||{};
-  if(x.t==='attack'&&d.pid)return {seat:x.seat,fx:[],el:()=>{if(tab!=='problems'){tab='problems';render()}return vis('.side .prob[data-pid="'+d.pid+'"]')}};
+  if(x.t==='attack'&&d.pid)return {seat:x.seat,fx:[],el:()=>{if(tab!=='problems'){tab='problems';render()}return vis('.tb-tabs .prob[data-pid="'+d.pid+'"]')}};
   const t=x.target!=null?x.target:x.seat;
   // 出牌方自己付的费用和打出去的那张牌不算「改动」，只留牌的效果。
   const fx=(x.fx||[]).filter(f=>f.seat===t&&f.k!=='ap'&&!(t===x.seat&&x.t==='card'&&(f.k==='cash'||f.k==='hand'&&f.to<f.from)));
@@ -1115,7 +1235,7 @@ function chipsToLog(){
   if(still||window.__fast)return;
   const chips=[...document.querySelectorAll('.table-hits.since button')].map(b=>({b,r:b.getBoundingClientRect(),k:b.dataset.hk}));
   return ()=>chips.forEach(({b,r,k})=>{
-    const to=vis('.rail .play[data-k="'+k+'"]')||vis('.rail');if(!to)return;
+    const to=vis('.tb-plays .play[data-k="'+k+'"]')||vis('.tb-tabs [data-t=plays]');if(!to)return;
     const e=to.getBoundingClientRect(),g=b.cloneNode(true);g.removeAttribute('data-act');
     Object.assign(g.style,{position:'fixed',left:r.left+'px',top:r.top+'px',margin:0,zIndex:42,pointerEvents:'none'});
     fxAdd(g).animate([{transform:'none',opacity:1},{transform:'translate('+(e.left+Math.min(e.width,40)/2-r.left)+'px,'+(e.top+e.height/2-r.top)+'px) scale(.4)',opacity:0}],{duration:D(450),easing:'cubic-bezier(.3,.1,.2,1)',fill:'forwards'}).onfinish=()=>g.remove();
@@ -1141,12 +1261,12 @@ function animateAction(x,T,k){
       if(T.me)later(()=>releaseRolls(rollKeys(ME,T.fx)),D(300));else releaseRolls(rollKeys(T.seat,T.fx));
       if(T.me)later(()=>addHit(hitItem(x,k)),D(1200));
     },dl);
-  },D(1250));
+  },D(1700));
   if(!still)later(()=>{
     const k=$('.table-play'),home=seatEl(x.seat);if(!k||!home)return;
-    const a=k.getBoundingClientRect(),r=(home.querySelector('.recent-actions')||home).getBoundingClientRect();
+    const a=k.getBoundingClientRect(),r=(home.querySelector('.tb-front')||home).getBoundingClientRect();
     k.animate([{transform:'none',opacity:1},{transform:'translate('+(r.x+r.width/2-a.x-a.width/2)+'px,'+(r.y+r.height/2-a.y-a.height/2)+'px) scale(.15)',opacity:0}],{duration:D(250),fill:'forwards'});
-  },(beat?beat.dur:D(2350))-D(250));
+  },(beat?beat.dur:D(3300))-D(250));
   return true;
 }
 function turnOver(){if(s.turn===ME&&s.phase==='ops'&&!s.mini){reviewHits=reviewHits.concat(hits);hits=[]}}
@@ -1155,7 +1275,7 @@ function startBeat(seat){
   if(!x||x.seat!==seat||x.t==='end'||s.mini){turnOver();render();return}
   if(s.phase!=='ops'){render();quickHits([hitItem(x,k)]);return}
   const T=aim(x),big=bigAction(x)||T.me,t0=performance.now();
-  beat={k,seat,t0,big,me:!!T.me,hitAt:t0+D(T.me?1850:1500),dur:D(big?2350+(T.me?650:0):700)};
+  beat={k,seat,t0,big,me:!!T.me,hitAt:t0+D(T.me?2000:1950),dur:D(big?3300+(T.me?1000:0):1000)};
   if(big&&!window.__fast)holdRolls(rollKeys(T.seat,T.fx),T.me?Infinity:beat.hitAt);
   render();
   if(big&&!animateAction(x,T,k))rollFlush();
@@ -1390,7 +1510,7 @@ function fundingPanel(p){
   return '<ol class="ladder" aria-label="'+esc(L('ui.ladder'))+'">'+R.STAGES.map((st,k)=>
     '<li class="'+(k<p.stage?'done':k===p.stage?'next':'')+'">'+ic(k<p.stage?'check':'coin')+
     '<b>'+esc(L('stage.'+st.id+'.s'))+'</b><small>'+esc(L('req.cap',{n:st.cap}))+' · +'+st.cash+'</small></li>').join('')+'</ol>'+
-    s.ps.map((q,i)=>'<p>'+logo(q.f)+' '+esc(nm(i))+' · '+esc(L('stage.'+(stageId(q)||'none')))+'</p>').join('')+
+    '<div class="fundall">'+s.ps.map((q,i)=>'<div class="fa" title="'+esc(nm(i))+'">'+logo(q.f)+fundTrack(q)+'</div>').join('')+'</div>'+
     btn('coin',L('ui.raiseNow',{n}),'raise',{cls:'sm go',off:!!pending||w.length>0,why:w});
 }
 // 对手出的牌：完整效果 + 改动了谁的什么（前 → 后）。
@@ -1453,8 +1573,11 @@ document.addEventListener('click',e=>{
     case 'tokset':toggle(el.dataset.k,+el.dataset.id);if(dlg.open&&dlg.dataset.stack)stackDialog(dlg.dataset.stack);else closeDlg();break;
     case 'stack':stackDialog(el.dataset.k);break;
     case 'clear':sel={team:[],compute:[],data:[]};render();break;
-    case 'mode':bench.mode=el.dataset.m;if(bench.mode==='prob'){sel.data=[];if(!bench.pid)tab='problems'}render();break;
+    case 'mode':if(!(s.phase==='ops'&&s.turn===ME&&!pending&&!beat&&!s.mini)){seatInfo(ME);break}bench.mode=el.dataset.m;if(bench.mode==='prob'){sel.data=[];if(!bench.pid)tab='problems'}render();break;
     case 'tab':tab=el.dataset.t;render();break;
+    case 'pfilter':playFilter=el.dataset.v;render();break;
+    case 'stab':sTab=el.dataset.t;render();break;
+    case 'sheet':if(el.dataset.m)bench.mode=el.dataset.m;sheet=el.dataset.v==='1';render();break;
     case 'pinfo':pinfo(el.dataset.pid);break;
     case 'psel':bench={mode:'prob',pid:el.dataset.pid};sel.data=[];render();break;
     case 'launch':launch();break;
