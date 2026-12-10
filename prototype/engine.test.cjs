@@ -70,12 +70,13 @@ test('抽牌牌：猎头名单抽 2 张；每张牌有费用，名字、条件�
   for(const [id,c] of Object.entries(R.CARDS)){assert.equal(typeof c.cost,'number');for(const k of ['name','need','effect','when'])assert.ok(I.has('card.'+id+'.'+k),id+'.'+k)}
 });
 
-test('玩家可以给模型起名，发布只保留全球首次能力里程碑', ()=>{
+test('玩家可以给模型起名；发布得分 = 能力增量 − 2，加 能力−对齐 差距分', ()=>{
   const s=lastDeploy(R.create([1,0],2,{humans:[0,1]}),0);
   const p=s.ps[0];p.shelf=[{id:77,name:'GPT 1',cap:5,safe:2}];
   R.apply(s,{t:'deploy',pick:77,names:{77:'百川归海'}});
   assert.equal(p.model.name,'百川归海');
-  assert.deepEqual(p.agiLog.map(x=>x.src).sort(),['milestone','sota']);
+  assert.deepEqual(p.agiLog.map(x=>x.src).sort(),['aligned','deploy','milestone','sota']);
+  assert.equal(p.agiLog.find(x=>x.src==='deploy').n,3);assert.equal(p.agiLog.find(x=>x.src==='aligned').n,1);
 });
 
 test('拍卖：最高价、出价者、轮到谁、谁已退出都在状态里；同类已中标者不能再拍', ()=>{
@@ -583,7 +584,7 @@ test('D20：前沿模型的公司来掷；人类不点「掷骰」结算不会�
   if(u.phase==='settle')assert.equal(u.report.roller,u.order[0]);
 });
 
-test('服务市占仅产生收入', ()=>{
+test('服务市占：收入 ÷5，每 10% 加 1 AGI', ()=>{
   const qy=R.FIRMS.findIndex(f=>f.id==='qianya'),cl=R.FIRMS.findIndex(f=>f.id==='closeai');
   const s=lastDeploy(R.create([qy,cl],5,{humans:[0,1]}),0);
   s.ps.forEach((p,i)=>{p.model={id:10+i,name:'m',cap:3,safe:3};p.share=13;p.compute=[card(80+i,6)]});
@@ -592,7 +593,7 @@ test('服务市占仅产生收入', ()=>{
   assert.equal(qr.served,21);assert.equal(cr.served,21);
   for(const row of [qr,cr]){
     assert.equal(row.lines.served,4);
-    assert.ok(!row.items.some(x=>x.src==='serve'));
+    assert.equal(row.items.find(x=>x.src==='serve').n,2);
   }
 });
 

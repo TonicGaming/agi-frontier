@@ -80,7 +80,7 @@ const PROBLEMS=[
 ];
 
 // 平衡参数。simulate.cjs 可用 JSON 覆盖。doomFrom：前沿模型能力−对齐达到该值起，灭世占 1 个 D20 面（4 人局推后 2：桌上越多公司，前沿越容易被推高）。
-const C={goal:100,maxRound:14,ap:3,cash:12,work:26,serve:5,sell:2,milestone:3,doomFrom:6,income:3,warn:80,slot:4,lots:2,holdContracts:2,maxStar:5,sotaAgi:2,sotaShare:0};
+const C={goal:100,maxRound:14,ap:3,cash:12,work:26,serve:5,sell:2,milestone:3,doomFrom:2,income:3,warn:80,slot:4,lots:2,holdContracts:2,maxStar:5,sotaAgi:2,sotaShare:0,serveAgi:10};
 // SOTA：按前沿模型的排序，每轮发放 2 AGI。
 // 库存上限（在训练 / 攻关里的牌也算）：超出时由玩家挑一张弃掉，新到的那张也可以弃。
 const LIMIT={hand:7,talent:6,compute:5,data:4};
@@ -276,14 +276,13 @@ function trainBreakdown(s,seat,cfg){
   };
 }
 const problemSpecialist=p=>['eng','hand','users','work'].includes(FIRMS[p.f].k);
-const problemBonus=(s,p)=>s.ps.some(q=>q.agi>=p.agi+8)?12:0;
 function attackPlan(s,seat,pid,team,computeIds){
   const p=s.ps[seat],pb=PROBLEMS.find(x=>x.id===pid),tal=team.map(talent);
   const comp=computeIds.map(id=>p.compute.find(c=>c.id===id)).filter(Boolean);
   const R=tal.reduce((n,t)=>n+t.res,0),Cm=comp.reduce((n,c)=>n+c.v,0),mc=p.model?p.model.cap:0;
   const rate=R+Math.floor(Cm/2)+Math.floor(mc/3)+(perk(p,'lab')?3:0)+(problemSpecialist(p)?1:0);
   const {wages,discount,cost}=teamFee(s,p,tal);
-  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi+problemBonus(s,p):0,need:pb?Math.max(1,pb.cap-1-(perk(p,'lab')?3:0)-(problemSpecialist(p)?4:0)):0};
+  const out={valid:false,why:'',pid,R,C:Cm,rate,work:pb?pb.work:0,rounds:rate?Math.ceil((pb?pb.work:0)/rate):99,wages,discount,cost,agi:pb?pb.agi:0,need:pb?Math.max(1,pb.cap-1-(perk(p,'lab')?3:0)-(problemSpecialist(p)?4:0)):0};
   if(!pb||!s.problems.includes(pid))out.why='taken';
   else if(mc<out.need)out.why='model';
   else if(p.jobs.some(j=>j.kind==='prob'&&j.pid===pid))out.why='busy';
@@ -556,9 +555,12 @@ function nextDeploy(s){
 }
 // 模型引用：没改名时 name 为空，界面用「公司前缀 + 版本号」按当前语言拼出默认名。
 const mref=m=>({f:m.f,v:m.v,name:m.name});
-// 发布保留全球首次能力里程碑。
+// 发布得分：能力比上一个在线模型多出的部分 − 2；再按 能力 − 对齐 的差距加分（≤0：3，1–2：2，3：1，更大：0）。另保留全球首次能力里程碑。
+const gapAgi=g=>g<=0?3:g<=2?2:g===3?1:0;
 function publish(s,seat,m){
   const p=s.ps[seat];
+  addAgi(s,p,'deploy',Math.max(0,m.cap-(p.model?p.model.cap:0)-2),mref(m));
+  addAgi(s,p,'aligned',gapAgi(m.cap-m.safe),m.cap-m.safe);
   if(!s.moments.some(x=>x.type==='first'))moment(s,'first',seat,{m:mref(m)});
   p.model={id:m.id,name:m.name,f:m.f,v:m.v,cap:m.cap,safe:m.safe};p.ver++;
   p.shelf.splice(p.shelf.indexOf(m),1);
@@ -596,13 +598,14 @@ function incomeLines(s,p,share,cap){
 function forecast(s,p,cap){
   const x=incomeLines(s,p,p.share,cap);
   const risk=p.contracts.filter(c=>!contractOk(p,c)).map(c=>c.id);
-  return {cap,served:x.served,income:x.total,lost:x.lost,miss:risk,risk};
+  return {cap,served:x.served,income:x.total,agi:Math.floor(x.served/C.serveAgi),lost:x.lost,miss:risk,risk};
 }
 function settle(s){
   const before=ranks(s);
   const rows=s.ps.map((p,i)=>{
     const cap=capacity(p),inc=incomeLines(s,p),served=inc.served,income=inc.total;
     for(const k in inc.lines)money(p,inc.lines[k],k==='event'?'event':k);
+    addAgi(s,p,'serve',Math.floor(served/C.serveAgi),served);
     if(perk(p,'safe')&&p.model&&p.model.cap-p.model.safe<=2)addAgi(s,p,'perk',2);
     const contracts=settleContracts(s,p,i);
     const raw=s.shareRaw[i];

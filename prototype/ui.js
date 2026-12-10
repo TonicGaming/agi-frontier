@@ -524,7 +524,7 @@ function sBench(){
 // 本轮账单预估：闲置算力变成 cap 后，实际服务、收入、服务 AGI，以及会因此不达标的合同 / 里程碑。
 function billLine(p,cap){
   const b=R.forecast(s,p,cap),now=R.forecast(s,p,R.capacity(p)),names=b.risk.map(id=>{const c=p.contracts.find(c=>c.id===id);return c.src==='fin'?L('stage.'+c.card):L('client.'+c.client)});
-  return '<span class="bill'+(b.risk.length?' bad':'')+'" data-cap="'+cap+'" title="'+esc(L('ui.bill'))+'">'+ic('ledger')+'<b>'+L('ui.billLine',{s:b.served,i:b.income})+'</b>'+(b.income!==now.income?'<small>('+(b.income-now.income)+')</small>':'')+(b.risk.length?'<strong>'+esc(L('ui.billRisk',{list:names.join('、')}))+'</strong>':'')+'</span>';
+  return '<span class="bill'+(b.risk.length?' bad':'')+'" data-cap="'+cap+'" title="'+esc(L('ui.bill'))+'">'+ic('ledger')+'<b>'+L('ui.billLine',{s:b.served,i:b.income,a:b.agi})+'</b>'+(b.income!==now.income?'<small>('+(b.income-now.income)+')</small>':'')+(b.risk.length?'<strong>'+esc(L('ui.billRisk',{list:names.join('、')}))+'</strong>':'')+'</span>';
 }
 // 增幅构成：能力 =（研究 + ⌊算力÷2⌋ + D6）÷2，数据星级×2 封顶，再加组合 / 特长；对齐 =（安全 + 数据星级）÷2 再加成。
 // 每段宽度按它往括号里加的点数画，超过数据上限的部分打斜纹（白费）。

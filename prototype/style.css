@@ -826,7 +826,9 @@ h1,h2,h3,.title{text-wrap:balance}
 /* 悬停只换表面，按下轻微缩小；不做循环动效 */
 .ib{transition:background var(--d1) var(--ease),box-shadow var(--d1) var(--ease),transform var(--d1) var(--ease),color var(--d1) var(--ease)}
 .ib:hover:not(:disabled){transform:none}
-.ib:active:not(:disabled):not([aria-disabled=true]),.tok:active,.card:active,.firm:active,.cand:active,.mk:active{transform:scale(.97)}
+.ib:active:not(:disabled):not([aria-disabled=true]),.tok:active,.card:active,.firm:active,.cand:active{transform:scale(.97)}
+/* 赛道棋子靠 transform 定位，按下时只能用 scale 属性，否则会跳走 */
+.mk:active{scale:.97}
 .tok{transition:transform var(--d1) var(--ease),box-shadow var(--d1) var(--ease),opacity var(--d2) var(--ease)}
 .tok:hover:not([aria-disabled]){transform:none;box-shadow:var(--sh2);background:var(--card)}
 .card{transition:transform var(--d2) var(--ease),box-shadow var(--d2) var(--ease)}
@@ -1695,3 +1697,16 @@ dialog.nointro[open]{animation:none}
   #band:has(.table-seats) .table-status {position:absolute; right:12px; bottom:10px}
   .scene.ops>.side.market-tab .tabbody {display:none}
 }
+
+/* 桌面端：资源库回到左列（市场下面），训练台和右栏占满两行，训练台不再被压扁 */
+@media(min-width:901px){
+  .scene.ops{grid-template-rows:auto auto minmax(0,1fr)}
+  .scene.ops>.libcol{grid-column:1;grid-row:3;overflow:auto;min-height:0}
+  .scene.ops>.libcol .libs{flex-direction:column;flex-wrap:nowrap}
+  .scene.ops>.libcol .tokens{flex-wrap:wrap;overflow:visible}
+  .scene.ops>.bench,.scene.ops>.side{grid-row:2/4;min-height:0}
+}
+/* 部署环图：给结算键留位置，键条不再盖住环图 */
+.donut{width:clamp(220px,38vh,420px)}
+.scene.deploy .shift+.row{background:none}
+.shrow .nm{min-width:4.5em}
