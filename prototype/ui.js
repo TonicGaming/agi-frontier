@@ -418,8 +418,7 @@ function libs(hl,live,market=true){
     const [k,t]=cState(c),rented=bench.mode==='contract'&&c.from!=null,b=busyC(c)||rented,inL=live&&sel.compute.includes(c.id),full=live&&!b&&!inL&&sel.compute.length>=R.C.slot;
     const why=rented?L('why.ownCompute'):b?t:full?L('why.computeMax',{n:R.C.slot}):'';
     const token=tok('c',c.id,poker(c)+'<small class="badge tr st-'+k+'">'+t+(c.from!=null?' · '+L('ui.rented'):'')+'</small>',tokTip('c',c.id)+' · '+(why||t),b?'busy':inL?'in':full?'full':'',live,why);
-    const lease=live?marketLeaseButton(p,c,true):'';
-    return lease?'<div class="lease-token">'+token+lease+'</div>':token;
+    return token;
   }).join('');
   // 推理容量：闲置算力（本轮没用过）就是推理；训练台上已放的牌按「开训后」预览。
   const capNow=R.capacity(p),pickV=live?sel.compute.map(id=>p.compute.find(c=>c.id===id)).filter(c=>c&&!spent.includes(c.id)).reduce((n,c)=>n+c.v,0):0,capAfter=Math.max(0,capNow-pickV);
@@ -439,14 +438,6 @@ function libs(hl,live,market=true){
     '<div class="kvs">'+kv('chip',L('ui.infer'),R.capacity(p),'cap',L('tip.infer',{n:R.C.serve}))+kv('trend',L('ui.income'),'+'+R.incomeLines(s,p).total,'',L('ui.proj')+': '+projLines(p))+'</div><div class="kvs">'+rivals+'</div></section>':'';
   return '<div class="libs'+(live?' live':'')+'">'+mod('talent','user',L('lib.talent'),lim('talent'),T)+
     mod('compute','chip',L('lib.compute'),lim('compute')+'<small title="'+esc(L('tip.infer',{n:R.C.serve}))+'">'+L('ui.idle')+' '+(pickV?capNow+'→'+capAfter:capNow)+' · '+(capAfter*R.C.serve)+'%</small>',Cc,market?'':inferBox)+mod('data','db',L('lib.data'),lim('data')+'<small '+cqa(ME,'stars')+'>'+dv(ME,'stars',R.stars(p))+'★</small>',Dd)+mk+'</div>';
-}
-function marketLeaseButton(p,c,compact=false){
-  if(s.phase!=='ops'||s.turn!==ME||pending||beat||!R.leaseable(p).includes(c))return '';
-  const n=R.leaseCash(s,p,c),w=R.blockers(s,ME,{t:'lease',cid:c.id});
-  const tip=L('ui.leaseNow',{n});
-  return btn('coin',compact?L('ui.leaseShort'):tip,'lease',{
-    cls:compact?'sm market-lease':'sm',num:compact?'+'+n:null,tip,attrs:'data-id="'+c.id+'"',off:w.length>0,why:w
-  });
 }
 const tok=(k,id,inner,tip,state,live,why='')=>{const dis=state==='busy'||state==='full'||state==='na';return '<button class="tok '+state+'" data-act="'+(live?'tok':'tinfo')+'" data-k="'+k+'" data-id="'+id+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"'+(live&&!dis?' draggable="true"':'')+(dis?' aria-disabled="true"':'')+(why?' data-why="'+esc(why)+'"':'')+'>'+inner+'</button>'};
 const tokTip=(k,id)=>{const p=s.ps[ME];
@@ -829,7 +820,7 @@ function benchReady(){
   return bench.mode==='prob'?!!bench.pid&&R.attackPlan(s,ME,bench.pid,sel.team,sel.compute).valid&&!R.blockers(s,ME,{t:'attack',pid:bench.pid,team:sel.team,compute:sel.compute}).length:
     R.plan(s,ME,sel.team,sel.compute,sel.data).valid&&!R.blockers(s,ME,{t:'train',team:sel.team,compute:sel.compute,data:sel.data}).length;
 }
-const WHEN={redteam:'rocket',cloud:'ledger',market:'clock',lend:'clock'};
+const WHEN={redteam:'rocket',cloud3:'ledger',cloud:'ledger',cloud8:'ledger',market:'clock',lend:'clock'};
 const needMet=c=>R.canPlay({...s,ps:s.ps.map((q,i)=>i===ME?{...q,cash:1e9}:q)},ME,c);
 function needChip(c){
   const need=L('card.'+c+'.need'),none=need===L('card.hunt.need'),ok=none||needMet(c),tip=L('ui.needCond')+'：'+need+(none?'':' · '+(ok?L('ui.met'):L('ui.notMet')));
@@ -1827,9 +1818,8 @@ function tokInfo(k,id,live){
   const why=rented?L('why.ownCompute'):busy?L('ui.busy'):na?L(bench.mode==='contract'?'why.contractNoData':'why.probNoData'):full?(k==='t'?L('why.teamMax'):k==='c'?L('why.computeMax',{n:R.C.slot}):L('why.dataMax',{n:R.C.slot})):'';
   const [title,vis]=k==='t'?[tname(id),face(id)+stats(R.talent(id),true)]:k==='c'?[L('lib.compute'),poker(p.compute.find(c=>c.id===id))+artSub('compute',p.compute.find(c=>c.id===id).v)]:[L('lib.data'),stars(p.data.find(d=>d.id===id).q)+artSub('data',p.data.find(d=>d.id===id).q)];
   const compute=k==='c'?p.compute.find(c=>c.id===id):null;
-  const lease=compute&&live?marketLeaseButton(p,compute):'';
   dialog(esc(title),'','<div class="tokinfo">'+vis+'</div><p>'+esc(tokTip(k,id))+(why?' ('+esc(why)+')':'')+'</p>',
-    !live?'':lease+btn(inL?'x':'plus',inL?L('ui.remove'):L('ui.add'),'tokset',{cls:'sm go',attrs:'data-k="'+k+'" data-id="'+id+'"',off:!!why,why:why?[why]:[]}),{kind:'tok',k,id,live});
+    !live?'':btn(inL?'x':'plus',inL?L('ui.remove'):L('ui.add'),'tokset',{cls:'sm go',attrs:'data-k="'+k+'" data-id="'+id+'"',off:!!why,why:why?[why]:[]}),{kind:'tok',k,id,live});
 }
 function kinfo(i){
   const p=s.ps[ME],k=i<0?p.contracts[-1-i]:s.offers[i];if(!k)return;
@@ -1878,13 +1868,15 @@ function pickDialog(){
         ' aria-pressed="'+(picker.cid===x.id)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'">'+logo(pc.f)+poker(x)+
         (lend?'':'<span>'+esc(nm(seat))+'</span>')+'</button>';
     }).join('');
-    const rivals=s.ps.map((q,i)=>i===ME?'':lend?btn('user',esc(nm(i)),'pk',{
+    const mkt=lend&&picker.cid!=null?R.leaseCash(s,p,p.compute.find(x=>x.id===picker.cid)):null,toMkt=picker.target===-1;
+    const market=lend?btn('coin',L('tab.market'),'pk',{cls:'sm lease-rival',num:mkt==null?null:'+'+mkt,tip:L('act.lease'),attrs:'data-t="-1" aria-pressed="'+toMkt+'"'}):'';
+    const rivals=market+s.ps.map((q,i)=>i===ME?'':lend?btn('user',esc(nm(i)),'pk',{
       cls:'sm lease-rival',attrs:'data-t="'+i+'" aria-pressed="'+(picker.target===i)+'"'
     }):choices(i,q)).join('');
     body=(lend?'<div class="picks">'+choices(ME,p)+'</div>':'')+'<div class="picks">'+rivals+'</div>'+
-      '<div class="stepper">'+btn('down','−1','pdown',{cls:'sm',tip:L('ui.offerDown'),off:picker.amt===0})+
-      '<b aria-label="'+esc(L('ui.offer'))+'">'+picker.amt+'</b>'+btn('up','+1','pup',{cls:'sm',tip:L('ui.offerUp'),off:!lend&&picker.amt>=p.cash})+'</div>';
-    acts=btn('sign',L('ui.offer'),'pkgo',{cls:'sm go',off:picker.cid==null||picker.target==null,why:[L('why.pick')]});
+      (toMkt?'':'<div class="stepper">'+btn('down','−1','pdown',{cls:'sm',tip:L('ui.offerDown'),off:picker.amt===0})+
+      '<b aria-label="'+esc(L('ui.offer'))+'">'+picker.amt+'</b>'+btn('up','+1','pup',{cls:'sm',tip:L('ui.offerUp'),off:!lend&&picker.amt>=p.cash})+'</div>');
+    acts=btn(toMkt?'coin':'sign',toMkt?L('act.lease'):L('ui.offer'),'pkgo',{cls:'sm go',num:toMkt&&mkt!=null?'+'+mkt:null,off:picker.cid==null||picker.target==null,why:[L('why.pick')]});
   }else{
     // 所有对手都列出；没有可投毒数据的置灰并写明原因（不再悄悄省略）。
     body='<div class="picks">'+s.ps.map((q,i)=>i===ME?'':q.data.length?'<button class="pk" data-act="pk" data-t="'+i+'" aria-pressed="'+(picker.target===i)+'">'+logo(q.f)+'<span>'+esc(nm(i))+'</span><b class="star">'+Math.max(...q.data.map(d=>d.q))+'★</b></button>':
@@ -1957,7 +1949,6 @@ document.addEventListener('click',e=>{
     case 'kinfo':kinfo(+el.dataset.i);break;
     case 'playinfo':playInfo(+el.dataset.k);break;
     case 'raise':act({t:'raise'});break;
-    case 'lease':act({t:'lease',cid:+el.dataset.id});break;
     case 'kselect':{
       const k=s.offers[+el.dataset.i];if(k){bench={mode:'contract',pid:null,order:k.id};sel.data=[];tab='contracts';render()}
       break;

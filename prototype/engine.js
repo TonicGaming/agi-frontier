@@ -43,11 +43,11 @@ function talent(id){
 
 // 行动牌：费用 + 规则键。名字、条件、效果、时机在 i18n 的 card.<id>.*。pick 表示打出时要选目标。
 const CARDS={
-  align:{cost:0},redteam:{cost:2},market:{cost:2},hunt:{cost:0},review:{cost:1},crunch:{cost:1},cloud:{cost:2},
+  align:{cost:0},redteam:{cost:2},market:{cost:2},hunt:{cost:0},review:{cost:1},crunch:{cost:1},cloud3:{cost:1},cloud:{cost:2},cloud8:{cost:3},
   paper:{cost:1},clean:{cost:1},lend:{cost:0,pick:'lend'},rent:{cost:0,pick:'theirs'},poison:{cost:1,pick:'rival'},
   rsi:{cost:1}
 };
-const DECK=['align','align','align','redteam','market','market','hunt','hunt','review','crunch','cloud','cloud','paper','clean','lend','rent','rent','poison','rsi'];
+const DECK=['align','align','align','redteam','market','market','hunt','hunt','review','crunch','cloud3','cloud','cloud8','paper','clean','lend','lend','rent','rent','poison','rsi'];
 const STAGES=[
   {id:'seed',cash:4,cap:0},
   {id:'a',cash:8,cap:5},
@@ -57,6 +57,8 @@ const STAGES=[
 ];
 
 // 轮初普通事件：全桌生效一轮。nat 表示只对该国公司生效。文字在 i18n 的 ev.<id>.*。
+// 云端扩容：牌 → 本轮闲置算力加成。
+const CLOUD={cloud3:3,cloud:5,cloud8:8};
 const DATA_COST=[0,1,2,4,6,9];
 const ROUND_EVENTS=['pricey','glut','embargo','poach','talentwar','datasale','open','hearing','summit','winter','bubble','wages','migrate','power','export','natteam','chips','aiact'];
 const EV_NAT={export:'cn',natteam:'cn',chips:'us',aiact:'eu'};
@@ -122,7 +124,7 @@ function money(p,n,cat){if(!n)return;p.cash+=n;p.flow[cat]=(p.flow[cat]||0)+n}
 // 库存：数据算上锁在训练里的份数；租来的算力不算（下一轮就还）；创始人不算也不能弃。
 const held={
   hand:p=>p.hand.length,
-  talent:p=>p.talents.filter(t=>t>=0).length,
+  talent:p=>p.talents.length,
   compute:p=>p.compute.filter(c=>c.from==null).length,
   data:p=>p.data.length+p.jobs.reduce((n,j)=>n+(j.data||[]).length,0)
 };
@@ -131,7 +133,7 @@ const over=(p,k)=>Math.max(0,held[k](p)-LIMIT[k]);
 function discardable(p,k){
   const busy=busyIds(p,k==='talent'?'team':'compute');
   if(k==='hand')return p.hand.map((_,i)=>i);
-  if(k==='talent')return p.talents.filter(t=>t>=0&&!busy.includes(t));
+  if(k==='talent')return p.talents.filter(t=>!busy.includes(t));
   if(k==='compute')return p.compute.filter(c=>c.from==null&&!busy.includes(c.id)&&!p.leased.includes(c.id)).map(c=>c.id);
   return p.data.map(d=>d.id);
 }
@@ -146,7 +148,7 @@ function doDiscard(s,a){
   const x=s.pend[0],p=s.ps[x.seat],ids=a.ids||[],need=over(p,x.kind);
   if(a.t!=='discard'||a.kind!==x.kind||ids.length!==need||new Set(ids).size!==ids.length||!ids.every(i=>discardable(p,x.kind).includes(i)))throw Error('discard '+need+' '+x.kind);
   if(x.kind==='hand'){for(const i of ids.slice().sort((a,b)=>b-a))p.discard.push(p.hand.splice(i,1)[0])}
-  else if(x.kind==='talent'){p.talents=p.talents.filter(t=>!ids.includes(t));s.talentDeck.push(...ids)}
+  else if(x.kind==='talent'){p.talents=p.talents.filter(t=>!ids.includes(t));s.talentDeck.push(...ids.filter(t=>t>=0))}
   else if(x.kind==='compute')p.compute=p.compute.filter(c=>!ids.includes(c.id));
   else{p.data=p.data.filter(d=>!ids.includes(d.id));if(p.free&&ids.includes(p.free.id))p.free=null}
   (s.discards=s.discards||[]).push({seat:x.seat,kind:x.kind,n:ids.length});
@@ -346,9 +348,6 @@ function blockers(s,seat,a){
     else if(!canPlay(s,seat,a.card))out.push({k:'need',card:a.card});
   }else if(a.t==='raise'){
     if(!raiseOk(s,p))out.push({k:'funding'});
-  }else if(a.t==='lease'){
-    if(s.phase!=='ops')out.push({k:'turn'});
-    if(!leaseable(p).some(c=>c.id===a.cid))out.push({k:'lease'});
   }else if(a.t==='contract'){
     if(s.phase!=='ops')out.push({k:'turn'});
     const x=contractBreakdown(s,seat,a);
@@ -468,11 +467,9 @@ function startRound(s){
     const id=s.talentDeck.shift();lots.push({kind:'talent',id,cost:Math.max(1,talent(id).cost+dcost.talent)});
   }
   for(let i=0;i<count+extra.compute;i++){const c=computeCard(s);lots.push({kind:'compute',card:c,cost:Math.max(1,c.v+dcost.compute)})}
-  // 常规轮没有数据拍品；两张数据事件各保留一件 2★–5★ 的折价拍品。
-  if(ev(s,'datasale')||ev(s,'open')){
-    const x=rnd(s),q=x<.35?2:x<.65?3:x<.87?4:5;
-    lots.push({kind:'data',q,cost:DATA_COST[q]-1});
-  }
+  // 数据拍品 2★–5★：2★ 35%、3★ 30%、4★ 22%、5★ 13%；两张数据事件各多拍一件，且全部 −1。
+  const dsale=ev(s,'datasale')||ev(s,'open')?1:0;
+  for(let i=0;i<count+dsale;i++){const x=rnd(s),q=x<.35?2:x<.65?3:x<.87?4:5;lots.push({kind:'data',q,cost:DATA_COST[q]-dsale})}
   const order={talent:0,compute:1,data:2};
   lots.sort((a,b)=>order[a.kind]-order[b.kind]||a.cost-b.cost);
   s.lots=lots;s.lotIdx=-1;
@@ -763,7 +760,12 @@ function step(s,a){
     }else if(a.t==='card'){
       if(!canPlay(s,seat,a.card))throw Error('cannot play '+a.card);
       // 先校验目标，再扣费。
-      if(a.card==='rent'||a.card==='lend'){
+      const toMarket=a.card==='lend'&&a.target===-1;
+      if(toMarket){
+        const c=leaseable(p).find(c=>c.id===a.cid);
+        if(!c)throw Error('bad rent offer');
+        const n=leaseCash(s,p,c);p.leased.push(c.id);money(p,n,'trade');d={k:'lease',n,v:c.v};
+      }else if(a.card==='rent'||a.card==='lend'){
         const owner=a.card==='lend'?seat:a.target,renter=a.card==='lend'?a.target:seat;
         const c=s.ps[owner]&&rentable(s.ps[owner]).find(c=>c.id===a.cid);
         if(!Number.isInteger(a.target)||owner===renter||!c||!s.ps[renter]||!Number.isSafeInteger(a.amt)||a.amt<0||(renter===seat&&a.amt>p.cash))throw Error('bad rent offer');
@@ -784,7 +786,7 @@ function step(s,a){
           if(a.card==='rsi')job.red-=2;
           break;
         }
-        case 'cloud':p.cloud+=5;break;
+        case 'cloud3':case 'cloud':case 'cloud8':p.cloud+=CLOUD[a.card];break;
         case 'paper':addAgi(s,p,'paper',3);break;
         case 'clean':
           if(!p.data.length)p.data.push({id:s.uid++,q:2});
@@ -803,10 +805,6 @@ function step(s,a){
     }else if(a.t==='raise'){
       if(blockers(s,seat,a).length)throw Error('cannot raise');
       d=finance(s,p);
-    }else if(a.t==='lease'){
-      if(blockers(s,seat,a).length)throw Error('cannot lease');
-      const c=p.compute.find(c=>c.id===a.cid),n=leaseCash(s,p,c);
-      p.leased.push(c.id);money(p,n,'trade');d={k:'lease',n,v:c.v};
     }else if(a.t==='contract'){
       if(blockers(s,seat,a).length)throw Error('cannot sign');
       const o=s.offers[a.i];
@@ -953,17 +951,18 @@ function bot(s){
       if(target>=0)return {t:'card',card:'lend',target,cid:c.id,amt:rentBid(s.ps[target],c)};
     }
   }
-  if(lease&&p.cash<8)return {t:'lease',cid:lease.id};
+  if(lease&&can('lend')&&p.cash<8)return {t:'card',card:'lend',target:-1,cid:lease.id};
   if(can('poison')){
     const rivals=s.ps.map((q,i)=>i).filter(i=>i!==seat&&s.ps[i].data.some(d=>d.q>=2)).sort((a,b)=>s.ps[b].agi-s.ps[a].agi);
     if(rivals.length&&s.ps[rivals[0]].agi>=p.agi)return {t:'card',card:'poison',target:rivals[0]};
   }
 
   const expectedShare=p.model?p.share+5:0;
-  const cloudGain=incomeLines(s,p,expectedShare,capacity(p)+5).total-incomeLines(s,p,expectedShare).total;
+  const cloudGain=n=>incomeLines(s,p,expectedShare,capacity(p)+n).total-incomeLines(s,p,expectedShare).total;
   const want={market:serveCap(p)>p.share,rsi:training&&gap+training.plan.gains[5]-training.plan.align-training.red<=1,
-    cloud:cloudGain>CARDS.cloud.cost,align:gap>=2};
-  for(const c of ['redteam','crunch','rsi','market','cloud','review','clean','hunt','align'])if(can(c)&&want[c]!==false)return {t:'card',card:c};
+    align:gap>=2};
+  for(const c in CLOUD)want[c]=cloudGain(CLOUD[c])>CARDS[c].cost;
+  for(const c of ['redteam','crunch','rsi','market','cloud8','cloud','cloud3','review','clean','hunt','align'])if(can(c)&&want[c]!==false)return {t:'card',card:c};
   if(p.cash<8&&p.hand.length)return {t:'sell',card:p.hand[0]};
   return {t:'end'};
 }

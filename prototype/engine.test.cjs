@@ -288,7 +288,7 @@ test('数据飞轮在有在线模型的下一轮到账，按能力分档且至�
   }
 });
 
-test('拍卖：大桌增加人才和算力拍品；两张数据事件各是唯一一件折价数据拍品', ()=>{
+test('拍卖：大桌增加人才和算力拍品；每轮都有数据拍品，两张数据事件各多一件且全部折价', ()=>{
   const count=s=>['talent','compute','data'].map(k=>s.lots.filter(l=>l.kind===k).length);
   const find=(id,n=2)=>{
     for(let seed=1;seed<400;seed++){
@@ -297,12 +297,12 @@ test('拍卖：大桌增加人才和算力拍品；两张数据事件各是唯�
     }
     assert.fail(id);
   };
-  for(let n=2;n<=6;n++)assert.deepEqual(count(find('hearing',n)),n<=4?[2,2,0]:[3,3,0]);
-  assert.deepEqual(count(find('poach')),[3,2,0]);
-  assert.deepEqual(count(find('glut')),[2,3,0]);
+  for(let n=2;n<=6;n++)assert.deepEqual(count(find('hearing',n)),n<=4?[2,2,2]:[3,3,3]);
+  assert.deepEqual(count(find('poach')),[3,2,2]);
+  assert.deepEqual(count(find('glut')),[2,3,2]);
   for(const id of ['open','datasale']){
     const s=find(id);
-    assert.deepEqual(count(s),[2,2,1]);
+    assert.deepEqual(count(s),[2,2,3]);
     const lot=s.lots.find(l=>l.kind==='data');
     assert.equal(lot.cost,[0,0,1,3,5,8][lot.q]);
   }
@@ -810,17 +810,16 @@ test('市场租赁按当轮牌价收钱，禁止重复出租及用于训练，�
   s.ev='glut';assert.equal(R.leaseCash(s,p,p.compute[0]),4);
   s.ev='power';assert.equal(R.leaseCash(s,p,p.compute[0]),6);
   s.ev=null;
-  const lease={t:'lease',cid:470};
+  p.hand=['lend','lend'];const lease={t:'card',card:'lend',target:-1,cid:470};
   assert.deepEqual(R.blockers(s,seat,lease),[]);
   assert.ok(R.blockers(s,1-seat,lease).some(w=>w.k==='turn'));
-  s.phase='auction';assert.ok(R.blockers(s,seat,lease).some(w=>w.k==='turn'));s.phase='ops';
   p.ap=0;assert.ok(R.blockers(s,seat,lease).some(w=>w.k==='ap'));p.ap=3;
   s.pend=[{seat,kind:'hand'}];assert.ok(R.blockers(s,seat,lease).some(w=>w.k==='discard'));s.pend=[];
   R.apply(s,lease);
   assert.equal(p.ap,2);assert.deepEqual(p.leased,[470]);
   assert.equal(p.cash,cash+5);assert.equal(R.capacity(p),0);
   assert.ok(!R.plan(s,seat,[-1],[470],[p.data[0].id]).valid);
-  s.turn=seat;assert.throws(()=>R.apply(s,{t:'lease',cid:470}));
+  s.turn=seat;assert.throws(()=>R.apply(s,lease));
   while(s.round===1)R.apply(s,R.bot(s));
   assert.ok(R.freeCompute(p).some(c=>c.id===470));
 });
