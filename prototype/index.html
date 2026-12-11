@@ -2430,6 +2430,12 @@ html:root .tb-set-body .board .brow .cell small.up,html:root .tb-set-body .board
   .tb-set-top .setcap{gap:4px 10px;padding:5px 8px}
   .setcap .cnt .cnum{font-size:28px}
 }
+/* r16 评审修正：部署小牌写出模型名；揭晓卡里能力增量紧贴能力数字 */
+.rv .mn{display:flex;gap:4px;align-items:center;font:800 var(--t1)/1.1 var(--display);color:var(--ink)}
+.rv .mn .i{width:14px;height:14px}
+.rvbig .cnts{gap:18px 48px}
+.rvbig .cnt .cnum{min-width:0}
+@media (max-width:700px){.lbrow.big .kvs b{font-size:1.15em}.lbrow.big{transform:none}}
 </style>
 </head>
 <body>
@@ -4448,7 +4454,7 @@ function sAuction(lot,a){
   const high=a.high>=0?'<em>'+L('ui.high')+'</em><span class="big">'+a.bid+'</span>'+logo(s.ps[a.high].f)+'<b class="disp">'+esc(nm(a.high))+'</b>':'<em>'+L('ui.startPrice')+'</em><span class="big start">'+a.cost+'</span>';
   const bids=lotShow?'':s.turn===ME?btn('gavel',L('ui.bid'),'bid',{num:min,tip:L('ui.bid')+' '+min,attrs:'data-amt="'+min+'"',off:!myTurn||me.cash<min,why:lack(min),cls:'turnbtn'})+
     btn('gavel',L('ui.jump'),'bid',{num:min+2,tip:L('ui.jump')+' '+(min+2),attrs:'data-amt="'+(min+2)+'"',off:!myTurn||me.cash<min+2,why:lack(min+2)})+btn('x',L('ui.pass'),'pass',{off:!myTurn})+btn('archive',L('ui.passKind'),'passkind',{off:!myTurn,tip:L('tip.passKind')})+whyTags(lack(min)):
-    '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
+    '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+ic('clock')+'</span>';
   const queue=['talent','compute','data'].filter(kind=>s.lots.some(l=>l.kind===kind)).map(kind=>'<div class="qg" title="'+esc(L('lib.'+kind))+'"><span class="qh">'+ic(KIND[kind])+'<b>'+L('kind.'+kind)+'</b></span>'+s.lots.map((l,k)=>{
       if(l.kind!==kind)return '';
       const r=l.result,now=k===s.lotIdx;
@@ -4499,7 +4505,7 @@ function rentPanel(){
   const acts=mine?btn('check',L('ui.accept'),'raccept',{cls:'go',num:m.amt,off:m.renter===ME&&s.ps[ME].cash<m.amt,why:m.renter===ME?lack(m.amt):[]})+
     '<span class="stepper">'+btn('down','','cdown',{cls:'sm',tip:'−1'})+'<b>'+counter+'</b>'+btn('up','','cup',{cls:'sm',tip:'+1',off:buyer&&counter>=s.ps[ME].cash})+'</span>'+
     btn('sign',L('ui.counter'),'rcounter',{off:!canCounter||tooHigh,why:canCounter?lack(counter):[L('why.offers')]})+btn('x',L('ui.reject'),'rreject'):
-    '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
+    '<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+ic('clock')+'</span>';
   return '<div class="nego panel" role="dialog" aria-label="'+esc(title)+'"><h3>'+ic('sign')+'<span>'+esc(title)+'</span><small>'+m.history.filter(h=>h.t==='offer').length+'/3</small></h3>'+
     '<div class="negobody">'+poker(m.card)+'<div><p>'+logo(s.ps[m.renter].f)+'<b>'+esc(nm(m.renter))+'</b>'+ic('right')+logo(s.ps[m.owner].f)+'<b>'+esc(nm(m.owner))+'</b></p>'+
     kv('coin',L('ui.offer'),m.amt)+'<ol class="hist">'+hist+'</ol></div></div><div class="row">'+acts+'</div></div>';
@@ -4597,7 +4603,7 @@ function shareShift(a,b){
   const by=seq&&!seq.ranked?a:b;
   const rows=s.ps.map((_,i)=>i).sort((x,y)=>by[y]-by[x]||x-y).map((i,k)=>{const p=s.ps[i],d=b[i]-a[i],cut=s.shareRaw[i]-p.share;
     return '<div class="shrow'+(i===ME?' me':'')+'" data-seat="'+i+'" style="--c:'+color(p.f)+';animation-delay:'+(.1+k*.06)+'s">'+logo(p.f)+'<b class="nm">'+(p.model?esc(mname(p.model)):esc(nm(i)))+'</b><span class="so">'+(so===i?sotaTag('mini'):'')+'</span><span class="kvs">'+capSafe(p.model)+'</span>'+
-      '<span class="fromto">'+a[i]+'%'+ic('right')+'<b>'+rn((i===ME?'me':'s'+i)+'.share',b[i],'%')+'</b></span><span class="dl '+(d>0?'up':d<0?'dn':'')+'">'+(d?ic(d>0?'up':'down')+Math.abs(d):'–')+'</span>'+
+      '<span class="fromto">'+a[i]+'%'+ic('right')+'<b>'+rn((i===ME?'me':'s'+i)+'.share',b[i],'%')+'</b></span><span class="dl '+(d>0?'up':d<0?'dn':'')+'">'+(seq&&!seq.done?'':d?ic(d>0?'up':'down')+Math.abs(d)+'%':'–')+'</span>'+
       (cut>0?'<span class="tag warn" title="'+esc(L('tip.capped'))+'">'+ic('chip')+'−'+cut+'%</span>':'')+'</div>'}).join('');
   return '<div class="shift" data-act="shift-finish" title="'+esc(L('ui.skip'))+'" aria-label="'+esc(L('ui.share'))+'"><div class="donut" style="--arc-time:'+D(800)+'ms"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(s.ps.map((p,i)=>nm(i)+' '+b[i]+'%').join(', '))+'"><circle class="ring" cx="50" cy="50" r="36"/>'+arcs+'</svg>'+
     '<span class="mid" title="'+esc(L('ui.share'))+'">'+ic('pie')+'<b>'+sum+'%</b></span></div><div class="shrows">'+rows+'</div></div>';
@@ -4729,7 +4735,8 @@ function sDeploy(after){
     if(k>=n)return '';
     const p=s.ps[r.seat],h='<h3>'+logo(p.f)+esc(nm(r.seat))+'</h3>';
     if(r.kind==='solve')return '<div class="rv solve" data-k="'+k+'" style="--c:'+color(p.f)+'">'+ic('atom','big')+h+'<div class="delta"><b>'+esc(pname(r.pid))+'</b>'+kv('crown','AGI','+'+r.agi,'agi')+'</div></div>';
-    return '<div class="rv" data-k="'+k+'" style="--c:'+color(p.f)+'">'+die(r.roll)+h+'<div class="delta">'+kv('bolt','','+'+r.gain,'cap',L('ui.cap'))+kv('shield','','+'+r.align,'sf',L('ui.safe'))+'</div><div class="res">'+capSafe(r)+'</div></div>';
+    const mm=p.shelf.find(m=>m.cap===r.cap&&m.safe===r.safe)||(p.model&&p.model.cap===r.cap&&p.model.safe===r.safe?p.model:null);
+    return '<div class="rv" data-k="'+k+'" style="--c:'+color(p.f)+'">'+die(r.roll)+h+(mm?'<b class="mn">'+ic('rocket')+esc(mname(mm))+'</b>':'')+'<div class="delta">'+kv('bolt','','+'+r.gain,'cap',L('ui.cap'))+kv('shield','','+'+r.align,'sf',L('ui.safe'))+'</div><div class="res">'+capSafe(r)+'</div></div>';
   }).join(''),solves='';
   const stamps=(s.launches||[]).map(l=>{const p=s.ps[l.seat];return '<div class="stamp '+(l.m?'':'shelved')+'" style="--c:'+color(p.f)+'">'+logo(p.f)+(l.m?'<span class="tag hi">'+ic('rocket')+L('ui.publish')+'</span><b>'+esc(mname(l.m))+'</b>'+capSafe(l):'<span class="tag">'+ic('archive')+L('ui.shelve')+'</span>')+'</div>'}).join('');
   if(cur)return table('deploy','<div class="tb-fl-dep">'+(reveals?'<div class="reveals">'+reveals+'</div>':'')+'<div class="rvstage">'+revCard(cur)+'</div></div>');
@@ -4745,7 +4752,7 @@ function sDeploy(after){
           return '<div class="decbtn">'+btn('rocket',L('ui.publishX',{m:names[m.id]??mname(m)}),'publish',{cls:'go',tip:L('ui.publishX',{m:names[m.id]??mname(m)})+' · '+L('ui.cap')+' '+m.cap+' / '+L('ui.safe')+' '+m.safe})+
             '<span class="dooml'+(aft.faces>now.faces?' bad':'')+'" title="'+esc(L('tip.doomRule',{f:[...Array(30).keys()].find(g=>R.doomFaces(s,g)>0)}))+'">'+ic('skull')+now.faces+' → '+aft.faces+'/20<small>'+esc(L('ui.doomWhy',{g:aft.gap,c:3}))+'</small></span>'+
             btn('archive',L('ui.shelveKeep'),'shelve',{tip:L('tip.shelve')})+'</div>'})()+'</div>';
-    }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+'…</span>';
+    }else if(s.turn>=0)decide='<span class="wait">'+logo(s.ps[s.turn].f)+esc(nm(s.turn))+ic('clock')+'</span>';
   }
   const before=after?s.shareBefore:s.ps.map(p=>p.share),to=after?s.shareMid:null;
   // 市占：重分配前 → 后两张饼图（与常驻市场块同一个组件）。
@@ -4810,7 +4817,7 @@ function setD20(){
 function setCap(it){
   const p=it.seat>=0?s.ps[it.seat]:null,c=it.ch.find(c=>!c.quiet),k=c?c.k:'cash';
   const lines=(it.lines||[]).map(x=>'<span class="ln'+(x.bad?' bad':x.n<0?' dn':'')+'">'+(x.icon?ic(x.icon):'')+esc(x.t)+(x.n!=null?'<b>'+(x.n<0?'−':'+')+Math.abs(x.n)+'</b>':'')+'</span>').join('');
-  const nums=it.seat<0?'':it.ch.filter(c=>!c.quiet).map(c=>'<span class="ft"><s>'+fmtV(c.k,c.from)+'</s>'+ic('right')+'</span>'+cnt(CQI[c.k]||'coin',c.k==='agi'?'AGI':L(CQL[c.k]||'ui.cash'),c.from,c.to,it.t0,D(450),c.to<c.from?'dn':'')).join('');
+  const nums=it.seat<0?'':it.ch.filter(c=>!c.quiet).map(c=>'<span class="ft"><s>'+fmtV(c.k,c.from)+'</s>'+ic('right')+'</span>'+cnt(CQI[c.k]||'coin',c.k==='agi'?'AGI':L(CQL[c.k]||'ui.cash'),c.from,c.to,it.t0,D(450),c.to<c.from?'dn':'',c.k==='share'?'%':c.k==='stars'?'★':'')).join('');
   return '<div class="setcap'+(it.ok===false?' bad':'')+'" style="--c:'+(p?color(p.f):'var(--ink)')+'" role="status">'+(p?logo(p.f)+'<b class="nm">'+esc(nm(it.seat))+'</b>':'')+
     '<span class="t">'+ic(it.icon||CQI[k])+'<b>'+esc(it.title||'')+'</b></span>'+nums+(it.seat<0?it.ch.map(c=>'<span class="ln">'+logo(s.ps[+c.key.split('.')[0]].f)+'<b>'+dText(c.k,c.from,c.to)+'</b></span>').join(''):'')+(lines?'<span class="lns">'+lines+'</span>':'')+'</div>';
 }
@@ -4818,21 +4825,23 @@ function sSettle(){
   const r=s.report,q=setSeq&&setSeq.round===s.round?setSeq:null,led=!q||q.ledger,free=!q||q.free,cur=cqCur&&cqCur.kind==='set'?cqCur:null;
   const shownOf=i=>q&&q.shown?q.shown[i]||{}:{inc:true,ct:99,agi:true};
   const seats=free?r.rows.slice().sort((a,b)=>r.rankAfter[a.seat]-r.rankAfter[b.seat]).map(x=>x.seat):s.order.slice();
+  // 行内小字增量：结算中只给当前这一拍的增量（和顶部字幕一致），全部入账后才显示本轮合计。
+  const bd=(i,k,tot)=>{if(free)return tot||'';const c=cur&&cur.seat===i&&cur.ch.find(c=>c.k===k);return c?'<small class="'+(c.to<c.from?'dn':'up')+'">'+dText(k,c.from,c.to)+'</small>':''};
   const rows=seats.map((i,k)=>{
     const x=r.rows.find(y=>y.seat===i),p=s.ps[i],d=r.rankBefore[i]-r.rankAfter[i],sh=shownOf(i),v=V(i);
     const ct=x.contracts.slice(0,sh.ct).map(c=>'<span class="ctag '+(c.ok?'up':'bad')+'" title="'+esc((c.client!=null?L('client.'+c.client):L('flow.contract'))+' · '+(c.ok?rewText(c.rew)||L('ui.met'):penText(c.pen)))+'">'+ic(c.ok?'check':'x')+(c.ok?esc(rewText(c.rew)||L('ui.met')):esc(penText(c.pen)))+'</span>').join('');
-    return '<div class="brow'+(cur&&cur.seat===i?' now':'')+(i===ME?' me':'')+'" data-seat="'+i+'" style="--c:'+color(p.f)+'"><span class="rk">'+(free?r.rankAfter[i]+(d>0?ic('up','up'):d<0?ic('down','dn'):''):k+1)+'</span>'+
+    return '<div class="brow'+(cur&&cur.seat===i?' now':'')+(i===ME?' me':'')+'" data-seat="'+i+'" style="--c:'+color(p.f)+'"><span class="rk">'+(free?r.rankAfter[i]+(d>0?ic('up','up'):d<0?ic('down','dn'):''):'')+'</span>'+
       '<span class="nm">'+logo(p.f)+esc(nm(i))+'</span>'+
       '<span class="cell '+(sh.inc&&x.capped?'bad':'')+'" title="'+esc(L('tip.served',{c:x.capacity*R.C.serve}))+'">'+(sh.inc?x.served+'%'+(x.capped?'<small>−'+x.capped+'</small>':''):'…')+'</span>'+
-      '<span class="cell cash" title="'+esc(L('ui.cash'))+'" '+cqa(i,'cash')+'>'+rn('b'+i+'.cash',v.cash)+(sh.inc?'<small class="up">+'+x.income+'</small>':'')+'</span>'+
+      '<span class="cell cash" title="'+esc(L('ui.cash'))+'" '+cqa(i,'cash')+'>'+rn('b'+i+'.cash',v.cash)+bd(i,'cash',sh.inc&&'<small class="up">+'+x.income+'</small>')+'</span>'+
       '<span class="cts">'+ct+'</span>'+
-      '<span class="items">'+(sh.agi?x.items.map(agiChip).join(''):'')+'</span>'+
-      '<span class="agi" '+cqa(i,'agi')+'>'+rn('b'+i+'.agi',v.agi)+(sh.agi?'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small>':'')+'</span>'+
+      '<span class="items">'+(free?x.items.map(agiChip).join(''):'')+'</span>'+
+      '<span class="agi" '+cqa(i,'agi')+'>'+rn('b'+i+'.agi',v.agi)+bd(i,'agi',sh.agi&&'<small class="'+(x.agi<0?'dn':'up')+'">'+(x.agi<0?'−':'+')+Math.abs(x.agi)+'</small>')+'</span>'+
       (free?'<details class="bst"'+(i===ME&&phoneLayout()?' open':'')+'><summary title="'+esc(L('ui.statement'))+'">'+ic('ledger')+'<span>'+L('ui.statement')+'</span><b class="'+(p.cash<p.cash0?'dn':'up')+'">'+(p.cash<p.cash0?'−':'+')+Math.abs(p.cash-p.cash0)+'</b></summary>'+
       statement(p,'<p class="chain">'+ic('share')+esc(L('ui.chain',{a:(s.shareBefore||[])[i]??'–',b:x.raw,c:x.share,d:x.served}))+'</p>'+(x.capped?'<p class="lost">'+ic('chip')+esc(L('ui.lostIncome',{n:x.capped,c:x.lostCash}))+'</p>':''))+'</details>':'')+'</div>';
   }).join('');
   const sw=r.sota>=0?'<div class="sotaw" style="--c:'+color(s.ps[r.sota].f)+'">'+sotaTag()+(r.sotaPrev>=0&&r.sotaPrev!==r.sota?logo(s.ps[r.sotaPrev].f)+ic('right'):'')+logo(s.ps[r.sota].f)+'<b>'+esc(mname(r.sotaModel))+'</b><small>'+esc(nm(r.sota))+'</small></div>':'';
-  const hd='<div class="brow hd"><span>#</span><span></span><span title="'+esc(L('tip.served',{c:'…'}))+'">'+ic('share')+L('ui.served')+'</span><span>'+ic('coin')+L('ui.cash')+'</span><span>'+ic('sign')+L('tab.contracts')+'</span><span>'+ic('crown')+L('ui.agiItems')+'</span><span class="agi">AGI</span></div>';
+  const hd='<div class="brow hd"><span>#</span><span></span><span title="'+esc(L('ui.served'))+'" aria-label="'+esc(L('ui.served'))+'">'+ic('share')+'</span><span>'+ic('coin')+L('ui.cash')+'</span><span>'+ic('sign')+L('tab.contracts')+'</span><span>'+ic('crown')+L('ui.agiItems')+'</span><span class="agi">AGI</span></div>';
   const fr=r.frontier,done=!s.rolling&&dieShown===r.round;
   const who='<div class="roller" title="'+esc(L('tip.frontierRule'))+'">'+logo(s.ps[r.roller].f)+'<b>'+esc(nm(r.roller))+'</b>'+(fr.seat>=0?sotaTag('mini'):'')+'<span class="tag">'+ic('dice')+(fr.seat>=0?L('ui.sotaRoll'):L('ui.firstRoll'))+'</span></div>';
   const why=fr.seat>=0?'<div class="fr">'+capSafe(s.ps[fr.seat].model)+kv('skull','',fr.gap,'',L('tip.gap'))+'</div>':'';
@@ -4847,7 +4856,7 @@ function sSettle(){
     '<div class="panel d20 '+(done?r.event:'')+(led?'':' wait')+'"><h3>'+ic('skull')+'<span>D20</span></h3>'+who+
     (s.rolling?'<div class="poly idle" role="img" aria-label="D20"><span>?</span></div>':'<div class="poly '+(done?'done':'rolling')+'" role="img" aria-label="D20'+(done?' = '+r.d20:'')+'"><span>'+(done?r.d20:'')+'</span></div>')+
     faces(fr,done?r.d20:0)+legend+why+
-    (s.rolling?(!led?'':r.roller===ME?btn('dice',L('ui.roll'),'roll',{cls:'go'}):'<span class="wait">'+logo(s.ps[r.roller].f)+'…</span>'):done?card+(free?btn('play',s.end?L('ui.final'):L('ui.next'),'next',{cls:'go'}):''):'')+'</div>':'')+(two||sTab==='ledger'?brd:'')+'</div></div>');
+    (s.rolling?(!led?'':r.roller===ME?btn('dice',L('ui.roll'),'roll',{cls:'go'}):'<span class="wait">'+logo(s.ps[r.roller].f)+ic('clock')+'</span>'):done?card+(free?btn('play',s.end?L('ui.final'):L('ui.next'),'next',{cls:'go'}):''):'')+'</div>':'')+(two||sTab==='ledger'?brd:'')+'</div></div>');
 }
 
 function sEnd(){
@@ -5110,7 +5119,7 @@ const rollKeys=(seat,fx)=>fx.filter(f=>ROLLK.includes(f.k)).map(f=>(seat===ME?'m
 // 每拍：改动的格子亮框，数字从旧值滚到新值，格子上方贴「旧 → 新 ±变化」签，至少停 HOLD（1× 750ms，2× 减半）。
 // 一拍只放同一家、同一原因的变化；还没轮到的格子继续显示旧值（disp）。电脑等队列放完才走下一步。
 // 跳过（cqFlush）：剩下的全部立即落地，改过的格子留一枚小签（marks），到我下一次行动或新一轮为止。
-const HOLD=750,CQI={cash:'coin',agi:'crown',share:'share',hand:'cards',cap:'bolt',safe:'shield',stage:'coin',talent:'user',compute:'chip',stars:'db',bid:'gavel'};
+const HOLD=750,CQI={cash:'coin',agi:'crown',share:'share',hand:'cards',cap:'bolt',safe:'shield',stage:'coin',rank:'up',talent:'user',compute:'chip',stars:'db',bid:'gavel'};
 let seen=null,seenG=null,seenRound=0,disp={},cq=[],cqCur=null,cqT=0,cqN=0,marks={},held=new Set(),cqFlowS=[],pubRound=-1;
 window.__cqLog=[];
 const cqa=(i,k)=>'data-cq="'+i+'.'+k+'"';
@@ -5188,7 +5197,7 @@ function cqBeats(by,newRound){
     if(lines.cash.some(x=>x.n<0&&COST.includes(x.k))&&ch.some(c=>!['cash','hand','talent','compute','stars'].includes(c.k)))cqPush({seat:i,kind:'pay',ch:take(['cash','hand']),lines});
     if(ch.some(c=>c.k==='cap'||c.k==='safe')){
       const m=take(['cap','safe','capR']),r=m.find(c=>c.k==='capR');
-      if(r&&capOrder(i,r.from)!==capOrder(i,r.to)){m.splice(m.indexOf(r),1);cqPush({seat:i,kind:'model',ch:m,dur:D(1100)});cqPush({seat:i,kind:'rank',ch:[{...r,quiet:true}],dur:D(1000)})}
+      if(r&&capOrder(i,r.from)!==capOrder(i,r.to)){m.splice(m.indexOf(r),1);cqPush({seat:i,kind:'model',ch:m,dur:D(1100)});const rk=v=>capOrder(i,v).split(',').indexOf(String(i))+1;cqPush({seat:i,kind:'rank',ch:[{...r,quiet:true}],rk:[rk(r.from),rk(r.to)],dur:D(1000)})}
       else{if(r)r.quiet=true;cqPush({seat:i,kind:'model',ch:m,dur:D(1100)})}
     }
     ch.forEach(c=>{if(c.k==='capR')c.quiet=true});
@@ -5224,8 +5233,8 @@ function cqFlush(){
   disp={};
 }
 // 数值格式：融资阶段写阶段名，市占带 %，数据带 ★。
-const fmtV=(k,v)=>k==='stage'?(v?L('stage.'+R.STAGES[v-1].id+'.s'):'—'):k==='share'?v+'%':k==='stars'?v+'★':String(v);
-const dText=(k,f,t)=>k==='stage'?'':(t>=f?'+':'−')+Math.abs(t-f)+(k==='share'?'%':k==='stars'?'★':'');
+const fmtV=(k,v)=>k==='rank'?'#'+v:k==='stage'?(v?L('stage.'+R.STAGES[v-1].id+'.s'):'—'):k==='share'?v+'%':k==='stars'?v+'★':String(v);
+const dText=(k,f,t)=>k==='rank'?(t<f?'▲':'▼')+Math.abs(t-f):k==='stage'?'':(t>=f?'+':'−')+Math.abs(t-f)+(k==='share'?'%':k==='stars'?'★':'');
 // 读屏：每拍念一句「谁 · 哪一项 旧 → 新」。
 function cqSay(it){
   let el=$('#cqlive');if(!el){el=document.createElement('div');el.id='cqlive';el.className='sr';el.setAttribute('aria-live','polite');document.body.append(el)}
@@ -5237,22 +5246,27 @@ function cqPaint(){
   document.querySelectorAll('.cq-on,.cq-mark').forEach(e=>{e.classList.remove('cq-on','cq-up','cq-dn','cq-mark');delete e.dataset.cqd});
   document.querySelectorAll('.cqchip').forEach(e=>e.remove());
   if(view!=='game'||!s)return;
-  const it=cqCur,placed=[];
+  const it=cqCur,placed=[],cap=!!vis('.setcap');
+  if(it&&it.kind==='rank'&&it.rk){const row=vis('.lbrows>[data-seat="'+it.seat+'"]');if(row)cqChip(row,{k:'rank',from:it.rk[0],to:it.rk[1],key:'rank'},it,placed)}
   if(it)it.ch.forEach(c=>{if(c.quiet)return;
     const els=[...document.querySelectorAll('[data-cq="'+(c.key==='bid'?'bid':c.key)+'"]')].filter(shown);
     els.forEach(e=>e.classList.add('cq-on',c.to>=c.from?'cq-up':'cq-dn'));
-    const e=els.find(e=>!e.closest('#band'))||els[0];if(e&&!e.closest('.setcap,.rvbig'))cqChip(e,c,it,placed)});
+    const e=els.find(e=>!e.closest('#band'))||els[0];if(e&&!cap&&!e.closest('.rvbig'))cqChip(e,c,it,placed)});
   for(const key in marks){const m=marks[key];if(m.from===m.to)continue;
     document.querySelectorAll('[data-cq="'+key+'"]').forEach(e=>{if(e.classList.contains('cq-on'))return;e.classList.add('cq-mark',m.to>=m.from?'cq-up':'cq-dn');e.dataset.cqd=dText(key.slice(key.indexOf('.')+1),m.from,m.to)||'•'})}
 }
 function cqChip(e,c,it,placed){
   const r=e.getBoundingClientRect(),m=document.createElement('b'),d=c.first?'':dText(c.k,c.from,c.to);
-  m.className='cqchip '+(c.to>=c.from?'up':'dn');m.dataset.id=it.id+':'+c.key;m.setAttribute('aria-hidden','true');
+  const up=c.k==='rank'?c.to<=c.from:c.to>=c.from;m.className='cqchip '+(up?'up':'dn');m.dataset.id=it.id+':'+c.key;m.setAttribute('aria-hidden','true');
   m.innerHTML=ic(CQI[c.k]||'ops')+(c.first?'':'<s>'+fmtV(c.k,c.from)+'</s>'+ic('right'))+'<b>'+fmtV(c.k,c.to)+'</b>'+(d?'<em>'+d+'</em>':'');
   document.body.append(m);
   // 同一拍的几枚签互不遮挡：和已贴的签重叠就往上叠一层。
-  const w=m.offsetWidth,h=m.offsetHeight,x=Math.max(4,Math.min(innerWidth-w-4,r.left+r.width/2-w/2));let y=r.top-h-3;if(y<2)y=r.bottom+3;
-  for(let k=0;k<4&&placed.some(p=>x<p.x+p.w&&p.x<x+w&&y<p.y+p.h&&p.y<y+h);k++)y-=h+3;
+  const w=m.offsetWidth,h=m.offsetHeight,box=e.closest('.lbrows,.tb-seat');let x=Math.max(4,Math.min(innerWidth-w-4,r.left+r.width/2-w/2)),y=r.top-h-3,dy=-(h+3);
+  // 榜单行和座位卡里的数：签贴在容器外侧、与该数同一高度，不盖别家的行或公司名；两侧都没地方就贴在容器下沿。
+  if(box){const b=box.getBoundingClientRect();y=r.top+r.height/2-h/2;dy=h+3;
+    if(b.right+6+w<=innerWidth-4&&(b.left+b.right)/2<innerWidth/2+40)x=b.right+6;else if(b.left-6-w>=4)x=b.left-6-w;else{x=Math.max(4,Math.min(innerWidth-w-4,b.left+b.width/2-w/2));y=b.bottom+3}}
+  if(y<2)y=r.bottom+3;
+  for(let k=0;k<4&&placed.some(p=>x<p.x+p.w&&p.x<x+w&&y<p.y+p.h&&p.y<y+h);k++)y+=dy;
   placed.push({x,y,w,h});
   Object.assign(m.style,{left:x+'px',top:y+'px'});
   if(!still)m.style.animationDelay=-(performance.now()-it.t0)+'ms';
@@ -5501,7 +5515,7 @@ function landFly(e){
 }
 // 计数器：从 a 一格一格跳到 b（at 之前停在 a，at = 0 表示还没开始）。
 const cntV=(a,b,at,dur)=>!at||performance.now()<at?a:still||window.__fast?b:Math.round(a+(b-a)*Math.min(1,(performance.now()-at)/dur));
-const cnt=(icon,label,a,b,at,dur,cls='')=>'<div class="cnt '+cls+(at&&performance.now()>=at?' on':'')+'" title="'+esc(label+' '+a+' → '+b)+'" aria-label="'+esc(label+' '+a+' → '+b)+'">'+ic(icon)+'<em>'+label+'</em><b class="cnum" data-from="'+a+'" data-to="'+b+'" data-at="'+at+'" data-dur="'+dur+'">'+cntV(a,b,at,dur)+'</b><i class="cd">'+(b>=a?'+':'−')+Math.abs(b-a)+'</i></div>';
+const cnt=(icon,label,a,b,at,dur,cls='',suf='')=>'<div class="cnt '+cls+(at&&performance.now()>=at?' on':'')+'" title="'+esc(label+' '+a+' → '+b)+'" aria-label="'+esc(label+' '+a+' → '+b)+'">'+ic(icon)+'<em>'+label+'</em><b class="cnum" data-from="'+a+'" data-to="'+b+'" data-at="'+at+'" data-dur="'+dur+'" data-s="'+suf+'">'+cntV(a,b,at,dur)+suf+'</b><i class="cd">'+(b>=a?'+':'−')+Math.abs(b-a)+suf+'</i></div>';
 function revCard(e){
   const p=s.ps[e.seat],st=rv.st,me=e.seat===ME,hd='<h3>'+logo(p.f)+'<b class="disp">'+esc(nm(e.seat))+'</b></h3>';
   if(e.kind==='solve'){const a=rv.from??s.ps[e.seat].agi-e.agi;
@@ -5521,7 +5535,7 @@ function revDraw(){
   if(view==='game'&&s&&s.phase==='deploy'&&rv.st==='tumble'){const e=depEvents()[rv.n];if(e)spin(vis('.rvbig .cube .cb'),e.roll,rv.t0,D(1100))}
   const els=[...document.querySelectorAll('.cnum[data-at]')].filter(e=>+e.dataset.at);if(!els.length)return;
   const step=()=>{const now=performance.now();let live=false;
-    els.forEach(e=>{const a=+e.dataset.from,b=+e.dataset.to,at=+e.dataset.at,dur=+e.dataset.dur,v=String(cntV(a,b,at,dur));
+    els.forEach(e=>{const a=+e.dataset.from,b=+e.dataset.to,at=+e.dataset.at,dur=+e.dataset.dur,v=cntV(a,b,at,dur)+(e.dataset.s||'');
       if(e.textContent!==v){e.textContent=v;e.classList.remove('tick');void e.offsetWidth;e.classList.add('tick');tick()}
       e.parentElement.classList.toggle('on',now>=at);if(now<at+dur+30)live=true});
     if(live)revRaf=requestAnimationFrame(step)};

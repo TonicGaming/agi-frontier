@@ -2424,3 +2424,9 @@ html:root .tb-set-body .board .brow .cell small.up,html:root .tb-set-body .board
   .tb-set-top .setcap{gap:4px 10px;padding:5px 8px}
   .setcap .cnt .cnum{font-size:28px}
 }
+/* r16 评审修正：部署小牌写出模型名；揭晓卡里能力增量紧贴能力数字 */
+.rv .mn{display:flex;gap:4px;align-items:center;font:800 var(--t1)/1.1 var(--display);color:var(--ink)}
+.rv .mn .i{width:14px;height:14px}
+.rvbig .cnts{gap:18px 48px}
+.rvbig .cnt .cnum{min-width:0}
+@media (max-width:700px){.lbrow.big .kvs b{font-size:1.15em}.lbrow.big{transform:none}}
