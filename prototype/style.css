@@ -2290,3 +2290,137 @@ html:root{
 .lease-token{display:grid;justify-items:center;align-content:start;flex:none;gap:3px}
 .lease-token .market-lease{min-height:22px;padding:0 3px;gap:2px;white-space:nowrap;font-size:10px}
 .picks .lease-rival[aria-pressed=true]{box-shadow:0 0 0 3px var(--go),var(--sh2)}
+
+/* ---------- r16：变化队列（每个数字变化一拍）---------- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:root{--cq-up:hsl(150 62% 34%);--cq-dn:hsl(356 78% 46%)}
+.cq-on{outline:3px solid var(--cq-up);outline-offset:2px;border-radius:6px;background-color:hsl(150 70% 92%);transition:none}
+.cq-on.cq-dn{outline-color:var(--cq-dn);background-color:hsl(356 90% 94%)}
+.mk.cq-on{background:var(--card);box-shadow:0 0 0 3px var(--cq-up),var(--sh1);z-index:5}
+.mk.cq-on.cq-dn{box-shadow:0 0 0 3px var(--cq-dn),var(--sh1)}
+.cqchip{position:fixed;z-index:46;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--card);box-shadow:2px 2px 0 var(--ink);font:800 16px/1 var(--display);white-space:nowrap;pointer-events:none;animation:cqIn .22s cubic-bezier(.2,1.4,.5,1) both}
+.cqchip .i{width:15px;height:15px}
+.cqchip s{color:var(--mute);text-decoration:line-through 2px}
+.cqchip>.i:nth-of-type(2){width:12px;height:12px;color:var(--mute)}
+.cqchip em{font-style:normal;padding:1px 6px;border-radius:999px;color:#fff;background:var(--cq-up)}
+.cqchip.dn em{background:var(--cq-dn)}
+@keyframes cqIn{from{transform:translateY(6px) scale(.7);opacity:0}}
+.cq-mark:not(.mk){position:relative}
+.cq-mark::after{content:attr(data-cqd);position:absolute;top:-8px;right:-6px;z-index:3;padding:0 4px;border:1.5px solid var(--ink);border-radius:999px;background:var(--cq-up);color:#fff;font:800 10px/1.35 var(--display);white-space:nowrap;pointer-events:none}
+.cq-mark.cq-dn::after{background:var(--cq-dn)}
+/* 模型榜：能力跳涨那一拍放大；换名次那一拍这一行浮起、带公司色光圈，被超过的行往下滑 */
+.lbrow{position:relative}
+.lbrow.big{z-index:3;transform:scale(1.06);box-shadow:0 0 0 3px var(--c),3px 3px 0 var(--ink);background:var(--card)}
+.lbrow.big .kvs b{font-size:1.5em}
+.lbrow.mover{z-index:4;box-shadow:0 0 0 3px var(--c),0 6px 16px hsl(0 0% 0%/.25);background:var(--card)}
+.tb-fl-dep .mkt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;width:min(560px,100%);padding:8px 12px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:var(--tb-sh)}
+.tb-fl-dep .mkt .pie{width:96px}
+.tb-fl-dep .lbrows{gap:4px}
+.tb-fl-dep .lbrow{font-size:var(--t1);padding:4px 8px;gap:6px}
+.tb-fl-dep .lbrow b,.tb-fl-dep .lbrow .kvs,.tb-fl-dep .lbrow .pct,.tb-fl-dep .lbrow .rk{font-size:var(--t1)}
+
+/* ---------- 部署揭晓大卡 ---------- */
+.rvstage{display:grid;place-items:center;min-height:0;padding:4px}
+.rvbig{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"hd hd" "t t" "die sl" "die cn";gap:8px 18px;align-items:center;width:min(620px,100%);padding:14px 18px;background:var(--card);border:3px solid var(--ink);border-top:10px solid var(--c);border-radius:14px;box-shadow:5px 5px 0 var(--ink)}
+.rvbig h3{grid-area:hd;display:flex;align-items:center;gap:8px;margin:0;font:800 var(--t3)/1 var(--display)}
+.rvbig h3 .logo{font-size:var(--t4)}
+.rvbig .rvt{grid-area:t;display:flex;align-items:center;gap:6px;font:800 var(--t4)/1.1 var(--display);color:var(--ink)}
+.rvbig .rvt .i{color:var(--c)}
+.rvbig .rvdie{grid-area:die;display:grid;justify-items:center;gap:10px}
+.rvbig .gslots{grid-area:sl;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.rvbig .gslots li{display:grid;justify-items:center;gap:3px;padding:6px 2px;border:2px solid hsl(var(--h) 12% 75%);border-radius:9px;background:var(--card2);transition:none}
+.rvbig .gslots li .die{width:30px;height:30px;padding:3px;border-radius:6px;box-shadow:none;grid-row:auto}
+.rvbig .gslots li .die i{width:5px;height:5px}
+.rvbig .gslots li b{font:800 var(--t2)/1 var(--display);color:var(--mute)}
+.rvbig .gslots li.hit{border-color:var(--ink);background:hsl(48 100% 70%);box-shadow:3px 3px 0 var(--ink);transform:translateY(-4px);animation:slotHit .35s cubic-bezier(.2,1.5,.5,1)}
+.rvbig .gslots li.hit b{color:var(--ink)}
+@keyframes slotHit{from{transform:translateY(-4px) scale(1.35)}}
+.rvbig .cnts{grid-area:cn;display:flex;gap:18px;flex-wrap:wrap}
+.rvbig.solve{grid-template-areas:"hd hd" "t t" "cn cn"}
+.cnt{display:inline-grid;grid-template-columns:auto auto auto;align-items:center;gap:2px 6px}
+.cnt>.i{width:22px;height:22px}
+.cnt.cap>.i{color:var(--cap,hsl(220 70% 45%))}.cnt.sf>.i{color:var(--safe)}
+.cnt em{font:700 var(--t0)/1 var(--body);font-style:normal;color:var(--mute);grid-column:1/-1;grid-row:1}
+.cnt .cnum{font:900 52px/1 var(--display);font-variant-numeric:tabular-nums;min-width:1.2em;color:var(--ink)}
+.cnt .cnum.tick{animation:cntTick .12s ease-out}
+@keyframes cntTick{from{transform:scale(1.22);color:var(--cq-up)}}
+.cnt.dn .cnum.tick{animation-name:cntTickDn}
+@keyframes cntTickDn{from{transform:scale(1.22);color:var(--cq-dn)}}
+.cnt .cd{font:800 var(--t2)/1 var(--display);font-style:normal;padding:3px 8px;border-radius:999px;color:#fff;background:var(--cq-up);visibility:hidden}
+.cnt.dn .cd{background:var(--cq-dn)}
+.cnt.on .cd{visibility:visible}
+/* 3D 骰子：边长 --cs，六个面 */
+.cube{--cs:86px;display:inline-block;width:var(--cs);height:var(--cs);perspective:420px}
+.cube .cb{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d}
+.cube .f{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:14%;border:2px solid hsl(0 0% 100%/.25);border-radius:16%;background:var(--ink);backface-visibility:hidden}
+.cube .f b{width:62%;aspect-ratio:1;place-self:center;border-radius:50%}
+.cube .f b.on{background:var(--card)}
+.cube .f1{transform:translateZ(calc(var(--cs)/2))}.cube .f6{transform:rotateY(180deg) translateZ(calc(var(--cs)/2))}
+.cube .f3{transform:rotateY(90deg) translateZ(calc(var(--cs)/2))}.cube .f4{transform:rotateY(-90deg) translateZ(calc(var(--cs)/2))}
+.cube .f5{transform:rotateX(90deg) translateZ(calc(var(--cs)/2))}.cube .f2{transform:rotateX(-90deg) translateZ(calc(var(--cs)/2))}
+.cube.q{display:grid;place-items:center;border-radius:16%;background:var(--ink);color:var(--card);font:900 44px/1 var(--display);perspective:none}
+.seat-die.cube3{transform:translate(-50%,-50%);z-index:44}
+.seat-die.cube3 .cube{--cs:54px}
+.landtok{position:fixed;z-index:47;pointer-events:none}
+.landtok .die{width:44px;height:44px;padding:5px;border-radius:9px;background:var(--ink);box-shadow:var(--sh2)}
+.landtok .die i{width:7px;height:7px}
+
+/* ---------- 结算：当前这一拍的字幕 ---------- */
+.tb-set-top .setcap{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 12px;background:var(--card);border:2px solid var(--ink);border-left:10px solid var(--c);border-radius:10px;box-shadow:3px 3px 0 var(--ink)}
+.setcap .logo{font-size:var(--t4)}
+.setcap .nm{font:800 var(--t3)/1 var(--display)}
+.setcap .t{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:var(--bg2);font:800 var(--t2)/1 var(--display)}
+.setcap.bad .t{background:hsl(356 90% 92%);color:var(--doom)}
+.setcap .cnt .cnum{font-size:36px}
+.setcap .cnt em{display:none}
+.setcap .lns{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}
+.setcap .ln{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1.5px solid hsl(var(--h) 12% 70%);border-radius:999px;font:600 var(--t0)/1.2 var(--body)}
+.setcap .ln b{font:800 var(--t0)/1 var(--display);color:var(--cq-up)}
+.setcap .ln.dn b,.setcap .ln.bad{color:var(--cq-dn)}
+.tb-set-body .board .brow.now{box-shadow:0 0 0 4px var(--c),var(--tb-sh);background:var(--card)}
+.tb-set-body .board .brow .cell.cash small,.tb-set-body .board .brow .agi small{margin-left:3px}
+.tb-set-body .d20.wait{opacity:.55}
+html:root .tb-set-body.both .brow{grid-template-columns:34px minmax(0,1fr) 56px 76px 64px}
+
+/* ---------- 手牌：条件 / 时机是图标签 ---------- */
+html:root .tb-right .hand{padding-bottom:12px}
+html:root .tb-right .hand .hcard .meta{display:flex;gap:4px;overflow:visible}
+html:root .tb-right .hand .hcard .mchip{flex:none;display:inline-grid;place-items:center;width:26px;height:20px;padding:0;border-radius:6px;border:1.5px solid hsl(var(--h) 10% 62%);background:var(--card2)}
+html:root .tb-right .hand .hcard .mchip .i{width:14px;height:14px;font-size:14px}
+.hcard .mchip.need.ok{border-color:var(--safe);background:hsl(150 50% 90%);color:var(--safe)}
+.hcard .mchip.need.no{border-color:var(--doom);background:hsl(356 90% 93%);color:var(--doom)}
+.hcard .mchip.need.none{color:var(--mute)}
+.tb-seat .st-data .i{width:13px;height:13px}
+
+@media (prefers-reduced-motion:reduce){
+  .cqchip,.cnt .cnum.tick,.rvbig .gslots li.hit{animation:none}
+}
+html:root .tb-fl-dep:has(>.rvstage){grid-template-rows:auto minmax(0,1fr);height:100%}
+html:root .tb-fl-dep:has(>.rvstage:only-child){grid-template-rows:minmax(0,1fr)}
+.rvstage{align-self:center}
+.rvbig{width:min(720px,100%)}
+.rvbig .cube{--cs:110px}
+.rvbig .cube.q{width:110px;height:110px;font-size:56px}
+.rvbig .cnt .cnum{font-size:64px}
+html:root .tb-set-body .board .brow.now{box-shadow:0 0 0 4px var(--c),var(--tb-sh)}
+html:root .tb-set-body .board .brow .cell small.up,html:root .tb-set-body .board .brow .agi small.up{color:var(--cq-up)}
+.setcap .ft{display:inline-flex;align-items:center;gap:4px;font:800 var(--t3)/1 var(--display);color:var(--mute)}
+.setcap .ft s{text-decoration:line-through 2px}
+.lbrow.big .kvs b{font-size:1.8em}
+@media (max-width:700px),(max-height:520px),(max-width:900px) and (orientation:portrait){
+  .rvbig{grid-template-columns:minmax(0,1fr);grid-template-areas:"hd" "t" "die" "sl" "cn";gap:8px;padding:10px 12px;border-top-width:8px}
+  .rvbig h3{font-size:var(--t2)}
+  .rvbig .rvt{font-size:var(--t3)}
+  .rvbig .rvdie{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:14px}
+  .rvbig .cube{--cs:68px}
+  .rvbig .cube.q{width:68px;height:68px;font-size:36px}
+  .rvbig .gslots{gap:4px}
+  .rvbig .gslots li{padding:4px 0}
+  .rvbig .gslots li .die{width:22px;height:22px;padding:2px;border-radius:5px}
+  .rvbig .gslots li .die i{width:4px;height:4px}
+  .rvbig .gslots li b{font-size:var(--t1)}
+  .rvbig .cnts{justify-content:space-around}
+  .rvbig .cnt .cnum{font-size:42px}
+  .tb-set-top .setcap{gap:4px 10px;padding:5px 8px}
+  .setcap .cnt .cnum{font-size:28px}
+}

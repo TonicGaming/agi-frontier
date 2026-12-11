@@ -561,7 +561,7 @@ function startDeploy(s){
       const base=[p.model,...p.shelf].filter(Boolean).reduce((b,m)=>!b||m.cap>b.cap?m:b,null);
       const m={id:s.uid++,name:null,f:p.f,v:nextVer(base,gain),cap:(base?base.cap:0)+gain,safe:(base?base.safe:0)+align};
       p.shelf.push(m);release(p,j);returnData(p,j);
-      s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe,rounds:s.round-j.started+1});
+      s.reveals.push({seat,roll,gain,align,cap:m.cap,safe:m.safe,rounds:s.round-j.started+1,gains:j.plan.gains.slice()});
       if(!s.best.jump||gain>s.best.jump.gain)s.best.jump={round:s.round,seat,gain,cap:m.cap};
     }
   }
