@@ -2286,3 +2286,7 @@ html:root{
   html:root .tb-last.fresh,html:root .tb-chips .ch,html:root .tb-think i,html:root .tb-actor.intro,html:root .tb-ap .pip.think{animation:none}
 }
 .tb-react{position:fixed;z-index:60;display:grid;place-items:center;width:38px;height:38px;border-radius:50% 50% 50% 8px;background:#fff;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font:normal 22px/1 system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif;pointer-events:none;transform-origin:0 100%}
+
+.lease-token{display:grid;justify-items:center;align-content:start;flex:none;gap:3px}
+.lease-token .market-lease{min-height:22px;padding:0 3px;gap:2px;white-space:nowrap;font-size:10px}
+.picks .lease-rival[aria-pressed=true]{box-shadow:0 0 0 3px var(--go),var(--sh2)}
